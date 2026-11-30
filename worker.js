@@ -2,7 +2,29 @@
 // Usage : https://<ton-worker>.workers.dev/?url=<adresse encodée>
 const ALLOWED_ORIGINS = ['https://chrissorbadere.github.io'];
 
+// Déclencheur planifié (Cron Trigger « */30 * * * * ») : demande à GitHub de lancer l'Action
+// « Flux Google Actualités », car les planifications de GitHub sont souvent retardées de plusieurs heures.
+// Secret requis dans le Worker : GH_TOKEN (jeton GitHub limité au dépôt kiosque, droit Actions : lecture et écriture).
+async function triggerFeeds(env) {
+  if (!env.GH_TOKEN) { console.log('GH_TOKEN absent'); return; }
+  const r = await fetch('https://api.github.com/repos/ChrisSorbadere/kiosque/actions/workflows/feeds.yml/dispatches', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${env.GH_TOKEN}`,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'kiosque-relais',
+    },
+    body: JSON.stringify({ ref: 'main' }),
+  });
+  console.log('Déclenchement des flux :', r.status, r.status === 204 ? 'OK' : await r.text());
+}
+
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(triggerFeeds(env));
+  },
+
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin') || '';
     const cors = {

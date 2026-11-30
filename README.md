@@ -8,6 +8,12 @@ Adresse : https://chrissorbadere.github.io/kiosque/
 - **Mes journaux** et **mode comparaison** (Bing Actualités) passent par le relais Cloudflare `kiosque-relais` (code : `worker.js`).
 - **Traduction** des sujets comparés : MyMemory (gratuit, sans clé, quota journalier).
 
+## Déclenchement fiable des mises à jour
+Les planifications de GitHub sont souvent retardées de plusieurs heures. Le Worker `kiosque-relais` lance donc l'Action toutes les 30 min :
+- Cron Trigger du Worker : `*/30 * * * *`
+- Secret du Worker `GH_TOKEN` : jeton GitHub « fine-grained » limité au dépôt kiosque, permission Actions = Read and write.
+La planification GitHub reste active en secours.
+
 ## Réglage GitHub requis
 Settings → Pages → Source : **GitHub Actions**.
 

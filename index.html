@@ -260,7 +260,12 @@ function trMini(a){ return isForeign(a) ? `<button class="trmini" data-trt="${es
 /* Journaux prioritaires / masqués */
 function srcKey(name){ return (name||'').toLowerCase().replace(/\s+via msn$/,'').trim(); }
 function prioOf(name){ return (S.prio||{})[srcKey(name)] || ''; }
-function applyPrio(list){ const v=list.filter(a=>prioOf(a.source)!=='h'); return [...v.filter(a=>prioOf(a.source)==='p'), ...v.filter(a=>prioOf(a.source)!=='p')]; }
+const PRIO_FRESH = 6*3600*1000;   // un journal prioritaire ne passe devant que pour ses articles de moins de 6 h
+function applyPrio(list){
+  const v = list.filter(a=>prioOf(a.source)!=='h'), now = Date.now();
+  const top = a => prioOf(a.source)==='p' && a.date && now - a.date < PRIO_FRESH;
+  return [...v.filter(top), ...v.filter(a=>!top(a))];
+}
 function hash(s){ let h=0; for(const c of s) h=(h*31+c.charCodeAt(0))|0; return (h>>>0).toString(36); }
 function visibleCountries(){ const v=(S.visible||S.countries).filter(c=>S.countries.includes(c)); return v.length?v:S.countries; }
 
