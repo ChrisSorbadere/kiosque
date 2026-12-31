@@ -5,10 +5,11 @@ set -u
 SITE="_site"
 PUBLISHED="https://chrissorbadere.github.io/kiosque/data"
 UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+BUDGET=300   # secondes : au-delà, on garde les derniers flux publiés pour ne pas bloquer la mise en ligne
 THEMES="une WORLD NATION BUSINESS TECHNOLOGY SCIENCE HEALTH SPORTS ENTERTAINMENT"
 
 rm -rf "$SITE" && mkdir -p "$SITE/data"
-cp -r index.html manifest.json sw.js icons "$SITE/"
+cp -r index.html manifest.json sw.js icons fonts "$SITE/"
 
 ok=0; ko=0; failed=""
 while read -r cc hl gl ceid; do
@@ -18,13 +19,13 @@ while read -r cc hl gl ceid; do
     if [ "$th" = "une" ]; then url="https://news.google.com/rss?$q"
     else url="https://news.google.com/rss/headlines/section/topic/$th?$q"; fi
     out="$SITE/data/$cc-$th.xml"
-    if curl -sfL -m 12 --retry 2 --retry-delay 4 -A "$UA" -H "Accept-Language: $hl" "$url" -o "$out" && grep -q "<item>" "$out"; then
+    if [ "$SECONDS" -lt "$BUDGET" ] && curl -sfL -m 12 --retry 2 --retry-delay 4 --retry-max-time 20 -A "$UA" -H "Accept-Language: $hl" "$url" -o "$out" && grep -q "<item>" "$out"; then
       ok=$((ok+1))
     else
       ko=$((ko+1)); failed="$failed $cc-$th"
       curl -sfL -m 10 "$PUBLISHED/$cc-$th.xml" -o "$out" || rm -f "$out"
     fi
-    sleep 0.3
+    [ "$SECONDS" -lt "$BUDGET" ] && sleep 0.3
   done
 done <<'EOF'
 FR fr FR FR:fr

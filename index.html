@@ -4,135 +4,163 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kiosque</title>
-<meta name="theme-color" content="#1d1b18">
+<meta name="theme-color" id="themeColor" content="#f6f3ee">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<script>/* thème posé avant l'affichage, pour éviter un flash clair */
+try{ const t=(JSON.parse(localStorage.getItem('kiosque.v1')||'{}')).theme; document.documentElement.dataset.theme = t==='dark' || (t!=='light' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'; }catch(e){}</script>
 <style>
+@font-face{font-family:"Source Serif";src:url(fonts/source-serif.woff2) format("woff2");font-weight:200 900;font-display:swap}
+@font-face{font-family:"Source Sans";src:url(fonts/source-sans.woff2) format("woff2");font-weight:200 900;font-display:swap}
 :root{
-  --bg:#f6f3ee; --surface:#fffdf9; --surface2:#efeae2; --ink:#1d1b18; --ink2:#5d574e; --ink3:#8d867b;
-  --line:#e2dcd2; --accent:#b8321f; --accent-ink:#fff; --chip:#e9e3d8; --shadow:0 1px 2px rgba(0,0,0,.06);
+  color-scheme:light;
+  --bg:#f6f3ee; --surface:#fffdf9; --surface2:#efeae2; --ink:#1d1b18; --ink2:#5d574e; --ink3:#6b6459;
+  --line:#ddd6ca; --field:#8d867b; --accent:#a82c1a; --accent-bg:#a82c1a; --accent-ink:#fff; --chip:#e9e3d8; --shadow:0 -4px 16px rgba(0,0,0,.12);
+  --serif:"Source Serif",Georgia,"Times New Roman",serif; --sans:"Source Sans",system-ui,Roboto,sans-serif; --r:12px;
 }
-@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
-  --bg:#141311; --surface:#1d1c19; --surface2:#26241f; --ink:#f0ece4; --ink2:#b9b2a6; --ink3:#857e72;
-  --line:#2f2c27; --accent:#e2563f; --chip:#2b2924; --shadow:none;
-}}
 :root[data-theme="dark"]{
-  --bg:#141311; --surface:#1d1c19; --surface2:#26241f; --ink:#f0ece4; --ink2:#b9b2a6; --ink3:#857e72;
-  --line:#2f2c27; --accent:#e2563f; --chip:#2b2924; --shadow:none;
+  color-scheme:dark;
+  --bg:#141210; --surface:#1f1c19; --surface2:#292521; --ink:#f3eee5; --ink2:#c2baad; --ink3:#a89f91;
+  --line:#38332d; --field:#857c70; --accent:#ff9580; --accent-bg:#b93722; --chip:#332e29; --shadow:0 -4px 16px rgba(0,0,0,.5);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 var(--sans)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--field);border-radius:10px;padding:10px 12px;width:100%;min-height:44px}
+input::placeholder{color:var(--ink3);opacity:1}
 a{color:inherit}
-.serif{font-family:Georgia,"Times New Roman",serif}
+svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;display:block}
+svg.ic.full{fill:currentColor}
+.serif{font-family:var(--serif)}
 
-/* Header */
-header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 16px 0;border-bottom:1px solid var(--line)}
-.top{display:flex;align-items:center;gap:10px}
-.brand{font-family:Georgia,serif;font-size:24px;font-weight:700;letter-spacing:-.5px;flex:1}
+/* En-tête */
+header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(env(safe-area-inset-top) + 8px) 0 0;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;padding:0 6px 0 16px;max-width:760px;margin:0 auto}
+.brand{font-family:var(--serif);font-size:26px;font-weight:700;letter-spacing:-.5px;flex:1}
 .brand b{color:var(--accent)}
-.iconbtn{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:18px}
+.iconbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex-shrink:0}
 .iconbtn:active{background:var(--chip)}
-.flags{display:flex;gap:6px}
-.flag{padding:4px 9px;border-radius:999px;background:var(--chip);font-size:13px;display:flex;gap:4px;align-items:center;opacity:.45;border:1px solid transparent}
-.flag.on{opacity:1;border-color:var(--ink3)}
-.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:8px -16px 0;padding:0 12px}
+#refreshBtn{display:none}
+@media (hover:hover) and (pointer:fine){ #refreshBtn{display:grid} }
+.flags{display:flex}
+.flag{height:44px;padding:0 4px;display:grid;place-items:center}
+.flag span{display:block;min-width:38px;padding:4px 8px;border-radius:999px;border:1px solid var(--field);font-size:14px;font-weight:600;color:var(--ink2);text-align:center}
+.flag.on span{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.tabs{display:flex;overflow-x:auto;scrollbar-width:none;padding:0 6px;max-width:760px;margin:0 auto}
 .tabs::-webkit-scrollbar{display:none}
-.tab{white-space:nowrap;padding:10px 10px 11px;color:var(--ink2);font-weight:500;border-bottom:3px solid transparent}
-.tab.on{color:var(--ink);border-color:var(--accent)}
+.tab{white-space:nowrap;height:46px;padding:0 10px;color:var(--ink2);font-weight:600;flex-shrink:0}
+.tab.on{color:var(--ink);box-shadow:inset 0 -3px 0 var(--accent)}
 
-/* Feed */
-main{max-width:760px;margin:0 auto;padding:12px 16px 90px;min-height:70vh}
-.status{color:var(--ink3);font-size:13px;text-align:center;padding:10px 0}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:var(--shadow)}
-.meta{display:flex;align-items:center;gap:6px;color:var(--ink3);font-size:12.5px;margin-bottom:6px}
-.logo{width:18px;height:18px;border-radius:4px;background:#fff;object-fit:contain;flex-shrink:0}
-.meta .src{color:var(--ink2);font-weight:600;max-width:60%;min-width:0;display:inline-flex;align-items:center;white-space:nowrap;padding:0}
+/* Fil */
+main{max-width:760px;margin:0 auto;padding:4px 12px 90px;min-height:70vh}
+.status{color:var(--ink3);font-size:14px;text-align:center;padding:8px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;overflow:hidden}
+.pad{padding:0 14px}
+.meta{display:flex;align-items:center;color:var(--ink2);font-size:14px;min-height:44px;margin-bottom:-6px}
+.logo{width:18px;height:18px;border-radius:4px;background:#fff;object-fit:contain;flex-shrink:0;margin-right:6px}
+.meta .src{color:var(--ink);font-weight:600;min-width:0;min-height:44px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .meta .src .nm{overflow:hidden;text-overflow:ellipsis}
-.meta .src .pin{flex-shrink:0}
-.meta .src.p{color:var(--accent)}
-.pin{display:inline-block;margin-left:5px;padding:0 7px;border-radius:999px;border:1px solid var(--ink3);font-size:12px;line-height:18px;color:var(--ink2)}
-.src.p .pin{border-color:var(--accent);color:var(--accent)}
-.srcmenu{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px;padding:8px;border-radius:10px;background:var(--surface2)}
-.srcmenu .act.on{background:var(--accent);color:var(--accent-ink)}
-.title{font-family:Georgia,serif;font-size:17.5px;line-height:1.3;font-weight:600;text-decoration:none;display:block}
-.row{display:flex;gap:10px}
-.row .thumb{width:84px;height:84px;border-radius:10px;object-fit:cover;flex-shrink:0;background:var(--surface2)}
-.desc{color:var(--ink2);font-size:14px;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.actions{display:flex;gap:4px;margin-top:10px;flex-wrap:wrap}
-.act{font-size:13px;padding:6px 9px;border-radius:999px;background:var(--chip);color:var(--ink2)}
-.act.hot{background:var(--accent);color:var(--accent-ink)}
-.related{margin:10px 0 0;padding:10px 0 0;border-top:1px dashed var(--line);list-style:none}
-.related li{padding:5px 0;font-size:14px}
-.related a{text-decoration:none}
-.related small{color:var(--ink3)}
-.others{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
-.others .q{display:flex;gap:6px;margin-bottom:4px}
-.others .q input{padding:8px 10px;font-size:14px}
-.others .item{padding:9px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
-.others .item:last-child{border:0}
-.others .item a{text-decoration:none;font-family:Georgia,serif;font-weight:600;line-height:1.3;display:block;font-size:15px}
-.others .item small{color:var(--ink3);display:flex;align-items:center;gap:5px;margin-top:3px}
-.finder{margin:12px 0 6px;padding:10px;border-radius:12px;background:var(--surface2)}
-.finder .q{display:flex;gap:6px}
-.finder .q input{padding:9px 10px}
+.meta .src svg{width:14px;height:14px}
+.meta .src .pin{color:var(--ink3)}
+.meta .src.p,.meta .src.p .pin{color:var(--accent)}
+.meta .when{white-space:nowrap;flex-shrink:0;margin-left:6px}
+.srcmenu{display:flex;flex-wrap:wrap;gap:8px;margin:4px 14px 10px;padding:8px;border-radius:10px;background:var(--surface2)}
+.srcmenu .act{background:var(--surface);border-radius:10px}
+.srcmenu .act.on{background:var(--ink);color:var(--bg)}
+.title{font-family:var(--serif);font-size:18px;line-height:1.25;font-weight:600;text-decoration:none;display:block;overflow-wrap:anywhere}
+.row{display:flex;gap:12px;padding:0 14px}
+.row .thumb{width:84px;height:84px;border-radius:8px;object-fit:cover;flex-shrink:0;background:var(--surface2);margin-top:2px}
+.hero{display:block;width:100%;aspect-ratio:16/8;object-fit:cover;background:var(--surface2)}
+.lead .title{font-size:24px;line-height:1.2;font-weight:700}
+.desc{color:var(--ink2);font-size:15px;margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.actions{display:flex;padding:2px 4px}
+.act{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 10px;font-size:15px;font-weight:600;color:var(--ink2);white-space:nowrap;border-radius:10px}
+.act svg{width:18px;height:18px}
+.act.hot{background:var(--accent-bg);color:var(--accent-ink);padding:0 14px}
+.actions .act.hot{background:none;color:var(--accent);padding:0 10px}
+.actions .save{margin-left:auto;width:44px;padding:0}
+.actions .save.on{color:var(--accent)}
+.others{margin:4px 14px 0;padding:10px 0 4px;border-top:1px solid var(--line)}
+.others .q,.col .q,.finder .q{display:flex;gap:6px;margin-bottom:4px}
+.others .item,.col .item{padding:10px 0;border-bottom:1px solid var(--line)}
+.others .item{display:flex;gap:10px}
+.others .item:last-child,.col .item:last-child{border:0}
+.others .item a,.col .item a{text-decoration:none;font-family:var(--serif);font-weight:600;line-height:1.3;display:block;font-size:16px;overflow-wrap:anywhere}
+.others .item small,.col .item small{color:var(--ink3);font-size:14px;display:flex;align-items:center;gap:5px;margin-top:3px}
+.finder{margin:12px 0 6px;padding:12px;border-radius:var(--r);background:var(--surface2)}
 .finder .fres{margin-top:8px}
 .finder .frow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .finder .frow:last-child{border:0}
 .finder .frow .n{flex:1;min-width:0}
-.finder .frow small{display:block;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.trtxt{font-style:italic;color:var(--ink2);font-size:15px;line-height:1.35;margin-top:6px;padding-left:10px;border-left:3px solid var(--accent)}
-.trtxt .d{font-size:13.5px;margin-top:4px;color:var(--ink3)}
-.trmini{font-size:11.5px;padding:1px 7px;border-radius:999px;background:var(--chip);color:var(--ink2);margin-left:4px}
+.finder .frow small{display:block;color:var(--ink2);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trtxt{font-family:var(--serif);font-style:italic;color:var(--ink2);font-size:16px;line-height:1.35;margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface2)}
+.trtxt .d{font-size:15px;margin-top:4px}
+.trmini{position:relative;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--chip);color:var(--ink);margin-left:6px}
+.trmini::after{content:"";position:absolute;inset:-10px -6px}
 .others .item img.thumb{width:64px;height:64px;border-radius:8px;object-fit:cover;flex-shrink:0;background:var(--surface2)}
-.lead .title{font-size:21px}
-.sectiontitle{font-family:Georgia,serif;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin:18px 2px 8px}
+.sectiontitle{font-family:var(--serif);font-size:18px;font-weight:700;margin:18px 2px 8px}
+.follow{display:flex;align-items:center;padding:6px 4px 6px 14px}
+.follow .go{flex:1;text-align:left;min-height:44px}
+.follow small{display:block;color:var(--ink2);font-size:14px}
 
-/* Sheets */
+/* Panneaux */
 .sheet{position:fixed;inset:0;z-index:50;background:var(--bg);display:none;flex-direction:column}
 .sheet.open{display:flex}
-.sheethead{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;border-bottom:1px solid var(--line)}
-.sheethead h2{font-family:Georgia,serif;font-size:19px;margin:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sheetbody{flex:1;overflow-y:auto;padding:14px 16px 40px;max-width:760px;width:100%;margin:0 auto}
+.sheethead{display:flex;align-items:center;gap:4px;padding:calc(env(safe-area-inset-top) + 8px) 6px 8px 16px;border-bottom:1px solid var(--line)}
+#compare .sheethead{padding-left:6px}
+.sheethead h2{font-family:var(--serif);font-size:24px;line-height:1.2;margin:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#compare .sheethead h2{font-size:18px}
+.sheetbody{flex:1;min-height:0;overflow-y:auto;padding:0 16px 24px;max-width:760px;width:100%;margin:0 auto}
+.foot,.leave{padding:12px 16px calc(env(safe-area-inset-bottom) + 14px);background:var(--surface);border-top:1px solid var(--line)}
+.foot[hidden]{display:none}
+.foot .btn{margin:0 auto;display:block;max-width:728px}
+.sec{border-bottom:1px solid var(--line)}
+.sechead{width:100%;min-height:64px;display:flex;align-items:center;gap:12px;text-align:left;padding:8px 0}
+.sechead span{flex:1;min-width:0}
+.sechead b{display:block;font-size:17px;font-weight:600}
+.sechead small{display:block;color:var(--ink2);font-size:15px;line-height:1.3}
+.sechead svg{color:var(--ink2);transition:transform .15s}
+.sechead[aria-expanded="true"] svg{transform:rotate(180deg)}
+.secbody{padding:0 0 18px}
+.secbody>h3:first-child{margin-top:0}
+.secbody.solo>h3:first-child{display:none}   /* même titre que la section */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
-.pick{padding:11px 12px;border-radius:12px;background:var(--surface);border:1.5px solid var(--line);text-align:left;display:flex;gap:8px;align-items:center}
-.pick.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
-.hint{color:var(--ink3);font-size:13px;margin:4px 0 10px}
-h3{font-family:Georgia,serif;font-size:16px;margin:22px 0 6px}
-.btn{padding:12px 16px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:600;width:100%;margin-top:18px}
+.pick{min-height:46px;padding:8px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--field);text-align:left;display:flex;gap:8px;align-items:center}
+.pick.on{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.hint{color:var(--ink2);font-size:15px;margin:4px 0 10px}
+h3{font-size:17px;font-weight:600;margin:20px 0 4px}
+.btn{min-height:50px;padding:10px 16px;border-radius:10px;background:var(--accent-bg);color:var(--accent-ink);font-size:17px;font-weight:600;width:100%;margin-top:18px}
+.btn:disabled{background:var(--chip);color:var(--ink2)}
 .btn.ghost{background:var(--chip);color:var(--ink)}
-.jrow{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips .act{background:var(--surface);border:1px solid var(--field);color:var(--ink)}
+.jrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .jrow .n{flex:1;min-width:0}
-.jrow .n small{display:block;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jrow .n small{display:block;color:var(--ink2);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jrow .iconbtn:disabled{opacity:.3}
 .form2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .form2 .full{grid-column:1/-1}
-
-.leave{display:none;padding:14px 16px calc(env(safe-area-inset-bottom) + 16px);background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.12)}
+.leave{display:none;box-shadow:var(--shadow);position:relative}
 .leave.open{display:block}
 .leave .btn{margin-top:8px}
 
-/* Compare */
-.cols{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;flex:1;padding:12px 16px 30px;align-items:flex-start}
-.col{flex:0 0 min(88vw,360px);scroll-snap-align:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;max-height:100%;overflow-y:auto}
-.col h4{margin:0 0 8px;font-size:16px;display:flex;gap:6px;align-items:center}
-.col .q{display:flex;gap:6px;margin-bottom:8px}
-.col .q input{padding:8px 10px;font-size:14px}
-.col .item{padding:9px 0;border-bottom:1px solid var(--line)}
-.col .item:last-child{border:0}
-.col .item a{text-decoration:none;font-family:Georgia,serif;font-weight:600;line-height:1.3;display:block}
-.col .item small{color:var(--ink3);display:flex;align-items:center;gap:5px;margin-top:3px}
+/* Comparer */
+.cols{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;flex:1;min-height:0;padding:12px 16px 24px;align-items:flex-start}
+.col{flex:0 0 min(88vw,360px);scroll-snap-align:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;max-height:100%;overflow-y:auto}
+.col h4{margin:0 0 8px;font-size:17px;font-weight:600;display:flex;gap:6px;align-items:center}
 .col .item .irow{display:flex;gap:10px}
 .col .item .irow img.thumb{width:72px;height:72px;border-radius:8px;object-fit:cover;flex-shrink:0;background:var(--surface2)}
-.dots{display:flex;justify-content:center;gap:6px;padding:8px}
-.dots button{padding:5px 10px;border-radius:999px;background:var(--chip);font-size:13px}
+.dots{display:flex;justify-content:center;gap:8px;padding:8px}
+.dots button{min-height:44px;padding:0 14px;border-radius:10px;background:var(--chip);font-size:15px;font-weight:600}
 .searchbar{display:flex;gap:8px;margin-bottom:10px}
-.searchbar button{padding:0 16px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:600}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:99;opacity:0;transition:opacity .2s;pointer-events:none}
+.searchbar button{padding:0 18px;border-radius:10px;background:var(--accent-bg);color:var(--accent-ink);font-weight:600}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;z-index:99;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;max-width:90vw;width:max-content}
 .toast.show{opacity:1}
-.ptr{height:0;overflow:hidden;text-align:center;color:var(--ink3);font-size:13px;transition:height .15s}
+.ptr{height:0;overflow:hidden;text-align:center;color:var(--ink2);font-size:14px;transition:height .15s}
 @media (min-width:900px){ .cols{justify-content:center} .dots{display:none} }
+@media (prefers-reduced-motion:reduce){ *{transition:none!important} }
 </style>
 </head>
 <body>
@@ -140,8 +168,9 @@ h3{font-family:Georgia,serif;font-size:16px;margin:22px 0 6px}
   <div class="top">
     <div class="brand">Kiosque<b>.</b></div>
     <div class="flags" id="flags"></div>
-    <button class="iconbtn" id="refreshBtn" title="Actualiser">⟳</button>
-    <button class="iconbtn" id="settingsBtn" title="Réglages">⚙</button>
+    <button class="iconbtn" id="refreshBtn" data-ic="refresh" aria-label="Actualiser" title="Actualiser"></button>
+    <button class="iconbtn" id="themeBtn"></button>
+    <button class="iconbtn" id="settingsBtn" data-ic="settings" aria-label="Réglages" title="Réglages"></button>
   </div>
   <nav class="tabs" id="tabs"></nav>
 </header>
@@ -150,15 +179,16 @@ h3{font-family:Georgia,serif;font-size:16px;margin:22px 0 6px}
 
 <!-- Réglages / premier lancement -->
 <section class="sheet" id="settings">
-  <div class="sheethead"><h2 id="settingsTitle">Réglages</h2><button class="iconbtn" id="settingsClose">✕</button></div>
+  <div class="sheethead"><h2 id="settingsTitle">Réglages</h2><button class="iconbtn" id="settingsClose" data-ic="close" aria-label="Fermer"></button></div>
   <div class="sheetbody" id="settingsBody"></div>
+  <div class="foot" id="settingsFoot" hidden><button class="btn" id="saveBtn">Enregistrer</button></div>
   <div class="leave" id="leaveBar" role="alertdialog" aria-label="Changements non enregistrés"><b>Changements non enregistrés</b>
     <button class="btn" id="leaveSave">Enregistrer</button><button class="btn ghost" id="leaveDrop">Quitter sans enregistrer</button><button class="btn ghost" id="leaveStay">Continuer les réglages</button></div>
 </section>
 
 <!-- Comparaison -->
 <section class="sheet" id="compare">
-  <div class="sheethead"><button class="iconbtn" id="compareClose">←</button><h2 id="compareTitle">Comparer</h2><button class="iconbtn" id="followBtn" title="Suivre ce sujet">☆</button></div>
+  <div class="sheethead"><button class="iconbtn" id="compareClose" data-ic="back" aria-label="Retour"></button><h2 id="compareTitle">Comparer</h2><button class="iconbtn" id="followBtn"></button></div>
   <div class="dots" id="compareDots"></div>
   <div class="cols" id="compareCols"></div>
 </section>
@@ -295,6 +325,15 @@ function cleanCache(){   // anciennes recherches et fils de plus de 3 jours
 }
 
 /* ====== Utilitaires ====== */
+/* Icônes d'interface : un seul jeu, même trait */
+const ICONS = {
+  refresh:'<path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/>', settings:'<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
+  close:'<path d="M6 6l12 12M18 6L6 18"/>', back:'<path d="M20 12H5M11 5l-7 7 7 7"/>', up:'<path d="M12 19V5M6 11l6-6 6 6"/>', down:'<path d="M12 5v14M6 13l6 6 6-6"/>',
+  chev:'<path d="M6 9l6 6 6-6"/>', compare:'<path d="M4 8h15l-4-4M20 16H5l4 4"/>', book:'<path d="M6 3h12v18l-6-5-6 5z"/>', search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  star:'<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.500 9.700l5.9-.8z"/>', hide:'<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/>', moon:'<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>',
+};
+const ic = (n, cls='') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 const $ = s => document.querySelector(s);
 const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* N'accepte que les adresses http(s) : un flux ne peut pas glisser de lien « javascript: » */
@@ -387,7 +426,7 @@ function parseFeed(xml, country, fallbackSource){
     if(media && /image|jpe?g|png|webp/i.test((media.getAttribute('type')||'')+(media.getAttribute('url')||'')) ) img = media.getAttribute('url');
     if(!img && g('News:Image')) img = g('News:Image').textContent.trim().replace(/^http:/,'https:');
     if(!img){ const m = rawDesc.match(/<img[^>]+src=["']([^"']+)/i); if(m) img=m[1]; }
-    img = safeUrl(img);
+    img = safeUrl(img); if(/\/images\/default\.jpg/.test(img)) img='';   // image générique
     let site = '';
     try{ site = new URL(srcEl?.getAttribute('url') || (/news\.google\./.test(link) ? '' : link)).hostname.replace(/^www\./,''); }catch(e){}
     if(img && /bing\.com\/th\?/.test(img)) img += '&w=200&h=200&c=7';
@@ -435,7 +474,7 @@ function freshFirst(list){
 }
 
 /* ====== Rendu principal ====== */
-const TAB_EXTRA = {journaux:'Mes journaux', compare:'⇄ Comparer', saved:'☆ À lire'};
+const TAB_EXTRA = {journaux:'Mes journaux', compare:'Comparer', saved:'À lire'};
 /* Onglets disponibles, dans l'ordre choisi (les nouveaux se placent à leur rang par défaut) */
 function tabList(st){
   const base = st.themes.map(t=>[t, THEMES[t].name]);
@@ -448,7 +487,7 @@ function tabList(st){
   return out;
 }
 function renderHeader(){
-  $('#flags').innerHTML = S.countries.map(c=>`<button class="flag ${visibleCountries().includes(c)?'on':''}" data-c="${c}" title="${COUNTRIES[c].name}">${COUNTRIES[c].flag}</button>`).join('');
+  $('#flags').innerHTML = S.countries.map(c=>{ const on=visibleCountries().includes(c); return `<button class="flag ${on?'on':''}" data-c="${c}" aria-pressed="${on}" aria-label="${COUNTRIES[c].name}" title="${COUNTRIES[c].name}"><span>${c==='CA'?'QC':c}</span></button>`; }).join('');
   const tabs = tabList(S);
   if(!tabs.some(t=>t[0]===S.tab)) S.tab = tabs[0][0];
   $('#tabs').innerHTML = tabs.map(([k,n])=>`<button class="tab ${S.tab===k?'on':''}" data-t="${k}">${esc(n)}</button>`).join('');
@@ -494,7 +533,7 @@ async function renderFeed(force){
   items = applyPrio(items);
   if(!items.length){
     feed.innerHTML = tab==='REGION' && !(S.regionals||[]).some(r=>countries.includes(r.country))
-      ? `<div class="status">Aucun journal régional pour ce pays.<br>Ajoute-en dans ⚙ Réglages → Presse régionale.</div>`
+      ? `<div class="status">Aucun journal régional pour ce pays.<br>Ajoute-en dans Réglages → Presse régionale.</div>`
       : google && !st
       ? `<div class="status">Les flux Google ne sont pas encore générés sur le site (GitHub Action).<br>Réessaie dans quelques minutes.</div>`
       : `<div class="status">Aucun article chargé${errs.length?' ('+esc(errs.join(', '))+')':''}.<br>Vérifie ta connexion ou le relais (Réglages → Tester le relais).</div>`;
@@ -505,27 +544,29 @@ async function renderFeed(force){
   window._items = Object.fromEntries(items.map(a=>[a.id,a]));
 }
 
+function saveBtn(on){ return `<button class="act save ${on?'on':''}" data-act="save" aria-pressed="${on}" aria-label="${on?'Retirer de « À lire »':'Garder à lire'}" title="À lire">${ic('book', on?'full':'')}</button>`; }
 function card(a, lead){
-  const c = COUNTRIES[a.country]; const saved = S.saved.some(s=>s.id===a.id);
+  const c = COUNTRIES[a.country], saved = S.saved.some(s=>s.id===a.id), prio = prioOf(a.source)==='p', img = safeUrl(a.img), hero = lead && img;
   return `<article class="card ${lead?'lead':''}" data-id="${a.id}">
-    <div class="meta"><span>${c?c.flag:''}</span>${logo(a)}<button class="src ${prioOf(a.source)==='p'?'p':''}" data-act="srcmenu" title="Priorité de ce journal"><span class="nm">${esc(a.source)}</span><span class="pin">${prioOf(a.source)==='p'?'★':'☆'}</span></button><span>· ${ago(a.date)}</span></div>
+    ${hero?`<img class="hero" src="${esc(img)}" alt="" onerror="this.remove()">`:''}
+    <div class="meta pad">${logo(a)}<button class="src ${prio?'p':''}" data-act="srcmenu" title="Priorité de ce journal">${prio?ic('star','full'):''}<span class="nm">${esc(a.source)}</span>${ic('chev','pin')}</button><span class="when">${c && S.countries.length>1?'· '+c.name+' ':''}${a.date?'· '+ago(a.date):''}</span></div>
     <div class="row"><div style="flex:1;min-width:0">
       <a class="title" href="${esc(safeUrl(a.link))}" target="_blank" rel="noopener">${esc(a.title)}</a>
       ${a.desc?`<div class="desc">${esc(a.desc)}</div>`:''}
       <div class="trslot"></div>
-    </div>${a.img?`<img class="thumb" src="${esc(safeUrl(a.img))}" loading="lazy" alt="" onerror="this.remove()">`:''}</div>
+    </div>${img && !hero?`<img class="thumb" src="${esc(img)}" loading="lazy" alt="" onerror="this.remove()">`:''}</div>
     <div class="actions">
-      <button class="act hot" data-act="compare">⇄ Comparer</button>
+      <button class="act" data-act="compare">${ic('compare')}Comparer</button>
       <button class="act" data-act="others">Autres titres</button>
-      ${isForeign(a)?`<button class="act" data-act="tr" title="Traduire en français">→ FR</button>`:''}
-      <button class="act" data-act="save">${saved?'★ Gardé':'☆ À lire'}</button>
+      ${isForeign(a)?`<button class="act" data-act="tr">Traduire</button>`:''}
+      ${saveBtn(saved)}
     </div>
   </article>`;
 }
 
 function renderSaved(){
   const f=$('#feed');
-  if(!S.saved.length){ f.innerHTML=`<div class="status">Rien de côté pour l’instant. Touche « ☆ À lire » sur un article.</div>`; return; }
+  if(!S.saved.length){ f.innerHTML=`<div class="status">Rien de côté pour l’instant. Touche le marque-page d’un article.</div>`; return; }
   window._items = Object.fromEntries(S.saved.map(a=>[a.id,a]));
   f.innerHTML = S.saved.map(a=>card(a,false)).join('');
 }
@@ -533,10 +574,10 @@ function renderSaved(){
 function renderCompareHome(){
   const f=$('#feed');
   f.innerHTML = `<div class="sectiontitle">Comparer un sujet</div>
-    <form class="searchbar" id="cmpForm"><input id="cmpInput" placeholder="Ex. : élections, COP, Gaza, budget…" autocomplete="off"><button>OK</button></form>
+    <form class="searchbar" id="cmpForm"><input id="cmpInput" aria-label="Sujet à comparer" placeholder="Ex. : élections, COP, Gaza, budget…" autocomplete="off"><button>OK</button></form>
     <div class="hint">Les mots sont traduits automatiquement pour chaque pays ; tu peux corriger la recherche dans chaque colonne.</div>
     <div class="sectiontitle">Sujets suivis</div>
-    ${S.follows.length ? S.follows.map((t,i)=>`<div class="card" style="display:flex;align-items:center;gap:8px"><button style="flex:1;text-align:left" class="serif" data-follow="${i}"><b>${esc(t.label)}</b><br><small style="color:var(--ink3)">${t.countries.map(c=>COUNTRIES[c]?.flag).join(' ')}</small></button><button class="iconbtn" data-unfollow="${i}">✕</button></div>`).join('') : `<div class="status">Aucun. Dans une comparaison, touche ☆ pour suivre le sujet.</div>`}`;
+    ${S.follows.length ? S.follows.map((t,i)=>`<div class="card follow"><button class="go" data-follow="${i}"><b class="serif">${esc(t.label)}</b><small>${t.countries.map(c=>COUNTRIES[c]?.name).filter(Boolean).join(', ')}</small></button><button class="iconbtn" data-unfollow="${i}" aria-label="Ne plus suivre">${ic('close')}</button></div>`).join('') : `<div class="status">Aucun. Dans une comparaison, touche l’étoile pour suivre le sujet.</div>`}`;
   $('#cmpForm').onsubmit = e=>{ e.preventDefault(); const v=$('#cmpInput').value.trim(); if(v) openCompare({label:v, query:v}); };
 }
 
@@ -589,16 +630,17 @@ function keywords(text, lang, max=5){
   return out.join(' ');
 }
 let cmp = null;
+function setFollow(on){ const b=$('#followBtn'); b.innerHTML=ic('star', on?'full':''); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on?'Ne plus suivre ce sujet':'Suivre ce sujet'); }
 async function openCompare(topic){
   // topic: {label, query, srcLang?, queries?}
   const countries = topic.countries || S.countries;
   cmp = {label:topic.label, query:topic.query, countries, queries: topic.queries ? {...topic.queries} : {}};
   $('#compareTitle').textContent = topic.label;
-  $('#followBtn').textContent = S.follows.some(f=>f.label===topic.label) ? '★' : '☆';
+  setFollow(S.follows.some(f=>f.label===topic.label));
   $('#compareDots').innerHTML = countries.map((c,i)=>`<button data-col="${i}">${COUNTRIES[c].flag} ${COUNTRIES[c].name}</button>`).join('');
   $('#compareCols').innerHTML = countries.map(c=>`<div class="col" data-c="${c}">
     <h4>${COUNTRIES[c].flag} ${COUNTRIES[c].name}</h4>
-    <form class="q"><input value="" placeholder="Traduction…"><button class="act hot">↻</button></form>
+    <form class="q"><input value="" aria-label="Mots-clés" placeholder="Traduction…"><button class="act hot" aria-label="Relancer la recherche">${ic('search')}</button></form>
     <div class="res"><div class="status">Préparation…</div></div></div>`).join('');
   $('#compare').classList.add('open');
   history.pushState({sheet:'compare'},'');
@@ -695,30 +737,30 @@ function openSettings(first){
   $('#settingsClose').style.visibility = first ? 'hidden':'visible';
   function countriesBlock(){
     return `<h3>Pays de la presse</h3><div class="hint">Choisis de 1 à 3 pays (${draft.countries.length}/3).</div>
-      <div class="grid">${Object.entries(COUNTRIES).map(([k,c])=>`<button class="pick ${draft.countries.includes(k)?'on':''}" data-pc="${k}">${c.flag} ${c.name}</button>`).join('')}</div>`;
+      <div class="grid">${Object.entries(COUNTRIES).map(([k,c])=>`<button class="pick ${draft.countries.includes(k)?'on':''}" data-pc="${k}" aria-pressed="${draft.countries.includes(k)}">${c.flag} ${c.name}</button>`).join('')}</div>`;
   }
   function themesBlock(){
-    return `<h3>Thèmes (onglets)</h3><div class="hint">Active ou désactive les thèmes ; leur ordre se règle juste en dessous.</div>
-      <div class="grid">${Object.entries(THEMES).map(([k,t])=>`<button class="pick ${draft.themes.includes(k)?'on':''}" data-pt="${k}">${t.icon} ${t.name}</button>`).join('')}</div>`;
+    return `<h3>Thèmes (onglets)</h3><div class="hint">Touche un thème pour l’afficher ou le masquer.</div>
+      <div class="grid">${Object.entries(THEMES).map(([k,t])=>`<button class="pick ${draft.themes.includes(k)?'on':''}" data-pt="${k}" aria-pressed="${draft.themes.includes(k)}">${t.name}</button>`).join('')}</div>`;
   }
   function journalsBlock(){
     const sugg = draft.countries.flatMap(c=>(PRESETS[c]||[]).map(([n,u])=>({n,u,c}))).filter(p=>!draft.journals.some(j=>j.url===p.u));
     const themeOpts = sel => `<option value="journaux" ${sel==='journaux'?'selected':''}>Onglet « Mes journaux »</option>`+Object.entries(THEMES).map(([k,t])=>`<option value="${k}" ${sel===k?'selected':''}>Mêlé à : ${t.name}</option>`).join('');
     return `<h3>Mes journaux</h3><div class="hint">Leurs articles s’ajoutent à l’onglet choisi.</div>
       ${draft.journals.map((j,i)=>`<div class="jrow"><span>${COUNTRIES[j.country]?.flag||''}</span><div class="n"><b>${esc(j.name)}</b><small>${esc(j.url)}</small></div>
-        <select data-jt="${i}" style="width:auto;max-width:42%;padding:6px">${themeOpts(j.theme)}</select><button class="iconbtn" data-jdel="${i}">✕</button></div>`).join('') || '<div class="hint">Aucun journal ajouté.</div>'}
-      ${sugg.length?`<div class="hint" style="margin-top:12px">Suggestions :</div><div style="display:flex;flex-wrap:wrap;gap:6px">${sugg.map((p,i)=>`<button class="act" data-padd="${i}">+ ${COUNTRIES[p.c].flag} ${esc(p.n)}</button>`).join('')}</div>`:''}
+        <select data-jt="${i}" aria-label="Onglet de ${esc(j.name)}" style="width:auto;max-width:42%;padding:6px">${themeOpts(j.theme)}</select><button class="iconbtn" data-jdel="${i}" aria-label="Retirer">${ic('close')}</button></div>`).join('') || '<div class="hint">Aucun journal ajouté.</div>'}
+      ${sugg.length?`<div class="hint" style="margin-top:12px">Suggestions :</div><div class="chips">${sugg.map((p,i)=>`<button class="act" data-padd="${i}">+ ${COUNTRIES[p.c].flag} ${esc(p.n)}</button>`).join('')}</div>`:''}
       <div class="finder"><b>Trouver le flux d’un journal</b>
         <div class="hint" style="margin:2px 0 8px">Tape son site (heraldo.es), colle une de ses pages, ou écris son nom.</div>
-        <form class="q" id="fForm"><input id="fQuery" placeholder="heraldo.es, lien d’article ou nom" autocomplete="off" value="${esc(finder.q)}"><button class="act hot" id="fGo">Chercher</button></form>
+        <form class="q" id="fForm"><input id="fQuery" aria-label="Site, page ou nom du journal" placeholder="heraldo.es, lien d’article ou nom" autocomplete="off" value="${esc(finder.q)}"><button class="act hot" id="fGo">Chercher</button></form>
         <div class="fres" id="fOut">${finderHtml()}</div>
       </div>
       <div class="hint" style="margin-top:10px">Ajout manuel (pays et onglet ci-dessous servent aussi aux flux trouvés) :</div>
       <div class="form2">
-        <input class="full" id="jName" placeholder="Nom du journal">
-        <input class="full" id="jUrl" placeholder="Adresse du flux RSS (https://…)">
-        <select id="jCountry">${draft.countries.map(c=>`<option value="${c}">${COUNTRIES[c].flag} ${COUNTRIES[c].name}</option>`).join('')}</select>
-        <select id="jTheme">${themeOpts('journaux')}</select>
+        <input class="full" id="jName" aria-label="Nom du journal" placeholder="Nom du journal">
+        <input class="full" id="jUrl" aria-label="Adresse du flux RSS" placeholder="Adresse du flux RSS (https://…)">
+        <select id="jCountry" aria-label="Pays du journal">${draft.countries.map(c=>`<option value="${c}">${COUNTRIES[c].flag} ${COUNTRIES[c].name}</option>`).join('')}</select>
+        <select id="jTheme" aria-label="Onglet du journal">${themeOpts('journaux')}</select>
         <button class="btn ghost full" style="margin-top:0" id="jAdd">Ajouter ce journal</button>
       </div>`;
     // sugg kept in closure for click handler
@@ -726,53 +768,77 @@ function openSettings(first){
   function regionalBlock(){
     draft.regionals = draft.regionals || [];
     return `<h3>Presse régionale</h3><div class="hint">Onglet « Régional » : derniers articles trouvés par Bing pour chaque site.</div>
-      ${draft.regionals.map((r,i)=>`<div class="jrow"><span>${COUNTRIES[r.country]?.flag||''}</span><div class="n"><b>${esc(r.name)}</b><small>${esc(r.site)}</small></div><button class="iconbtn" data-rdel="${i}">✕</button></div>`).join('') || '<div class="hint">Aucun journal régional.</div>'}
+      ${draft.regionals.map((r,i)=>`<div class="jrow"><span>${COUNTRIES[r.country]?.flag||''}</span><div class="n"><b>${esc(r.name)}</b><small>${esc(r.site)}</small></div><button class="iconbtn" data-rdel="${i}" aria-label="Retirer">${ic('close')}</button></div>`).join('') || '<div class="hint">Aucun journal régional.</div>'}
       <div class="form2">
-        <input class="full" id="rName" placeholder="Nom (ex. Diario del AltoAragón)">
-        <input id="rSite" placeholder="Site (ex. diariodelaltoaragon.es)">
-        <select id="rCountry">${draft.countries.map(c=>`<option value="${c}" ${c===(draft.countries.includes('ES')?'ES':draft.countries[0])?'selected':''}>${COUNTRIES[c].flag} ${COUNTRIES[c].name}</option>`).join('')}</select>
+        <input class="full" id="rName" aria-label="Nom du journal régional" placeholder="Nom (ex. Diario del AltoAragón)">
+        <input id="rSite" aria-label="Site du journal régional" placeholder="Site (ex. diariodelaltoaragon.es)">
+        <select id="rCountry" aria-label="Pays du journal régional">${draft.countries.map(c=>`<option value="${c}" ${c===(draft.countries.includes('ES')?'ES':draft.countries[0])?'selected':''}>${COUNTRIES[c].flag} ${COUNTRIES[c].name}</option>`).join('')}</select>
         <button class="btn ghost full" style="margin-top:0" id="rAdd">Ajouter ce journal régional</button>
       </div>`;
   }
   function orderBlock(){
     const list = tabList(draft);
-    return `<h3>Ordre des onglets</h3><div class="hint">Flèches pour déplacer un onglet vers la gauche (↑) ou la droite (↓).</div>
+    return `<h3>Ordre des onglets</h3><div class="hint">La flèche du haut déplace un onglet vers la gauche, celle du bas vers la droite.</div>
       ${list.map(([k,n],i)=>`<div class="jrow"><div class="n"><b>${esc(n)}</b></div>
-        <button class="iconbtn" data-mv="${k}" data-d="-1" ${i===0?'disabled style="opacity:.25"':''}>↑</button>
-        <button class="iconbtn" data-mv="${k}" data-d="1" ${i===list.length-1?'disabled style="opacity:.25"':''}>↓</button></div>`).join('')}`;
+        <button class="iconbtn" data-mv="${k}" data-d="-1" aria-label="Monter ${esc(n)}" ${i===0?'disabled':''}>${ic('up')}</button>
+        <button class="iconbtn" data-mv="${k}" data-d="1" aria-label="Descendre ${esc(n)}" ${i===list.length-1?'disabled':''}>${ic('down')}</button></div>`).join('')}`;
   }
   function prioBlock(){
     const e = Object.entries(draft.prio||{});
-    const row = ([k,v]) => `<div class="jrow"><span>${v==='p'?'★':'🚫'}</span><div class="n"><b>${esc((S.prioNames||{})[k]||k)}</b><small>${v==='p'?'Prioritaire':'Masqué'}</small></div><button class="iconbtn" data-pdel="${esc(k)}">✕</button></div>`;
-    return `<h3>Priorité des journaux</h3><div class="hint">Touche le nom d’un journal sur une carte pour le mettre en priorité ou le masquer. ✕ = retour à la normale.</div>
+    const row = ([k,v]) => `<div class="jrow"><span>${v==='p'?ic('star','full'):ic('hide')}</span><div class="n"><b>${esc((S.prioNames||{})[k]||k)}</b><small>${v==='p'?'Prioritaire':'Masqué'}</small></div><button class="iconbtn" data-pdel="${esc(k)}" aria-label="Retour à la normale">${ic('close')}</button></div>`;
+    return `<h3>Priorité des journaux</h3><div class="hint">Touche le nom d’un journal sur une carte pour le mettre en priorité ou le masquer. La croix le remet à la normale.</div>
       ${e.length ? e.sort((a,b)=>a[1].localeCompare(b[1])).map(row).join('') : '<div class="hint">Aucun journal prioritaire ni masqué.</div>'}`;
   }
-  function advancedBlock(){
+  function relayBlock(){
     return `<h3>Relais (proxy)</h3><div class="hint">Sert aux journaux et au mode comparaison. Vide = relais par défaut (kiosque-relais).</div>
-      <input id="proxy" value="${esc(draft.proxy)}" placeholder="${DEFAULT_PROXY}">
-      <button class="btn ghost" id="testProxy">Tester le relais</button><div class="hint" id="testOut"></div>
-      <h3>Apparence</h3><div class="grid">${[['auto','Auto'],['light','Clair'],['dark','Sombre']].map(([k,n])=>`<button class="pick ${draft.theme===k?'on':''}" data-th="${k}">${n}</button>`).join('')}</div>
-      <h3>Ouvrir les articles dans</h3><div class="grid">${[['default','Navigateur par défaut'],['brave','Brave']].map(([k,n])=>`<button class="pick ${draft.browser===k?'on':''}" data-br="${k}">${n}</button>`).join('')}</div>
+      <input id="proxy" aria-label="Adresse du relais" value="${esc(draft.proxy)}" placeholder="${DEFAULT_PROXY}">
+      <button class="btn ghost" id="testProxy">Tester le relais</button><div class="hint" id="testOut"></div>`;
+  }
+  function lookBlock(){
+    return `<h3>Thème clair ou sombre</h3><div class="grid">${[['auto','Comme le téléphone'],['light','Clair'],['dark','Sombre']].map(([k,n])=>`<button class="pick ${draft.theme===k?'on':''}" data-th="${k}" aria-pressed="${draft.theme===k}">${n}</button>`).join('')}</div>
+      <h3>Ouvrir les articles dans</h3><div class="grid">${[['default','Navigateur par défaut'],['brave','Brave']].map(([k,n])=>`<button class="pick ${draft.browser===k?'on':''}" data-br="${k}" aria-pressed="${draft.browser===k}">${n}</button>`).join('')}</div>
       <div class="hint">Brave : sur Android uniquement. Si Android te demande de choisir entre Chrome et Brave, teste les 4 liens ci-dessous et garde celui qui ouvre Brave directement.</div>
       ${draft.browser==='brave' ? Object.entries(BRAVE_MODES).map(([k,n])=>`<div class="jrow"><div class="n"><b>${k}. ${n}</b><small><a href="${esc(braveIntent('https://www.lemonde.fr/', k))}" data-braveTest="1">Tester ce lien</a></small></div>
-        <button class="act ${(draft.braveMode||'A')===k?'hot':''}" data-bm="${k}">${(draft.braveMode||'A')===k?'✓ Utilisé':'Utiliser'}</button></div>`).join('') : ''}
-      <h3>Sauvegarde des réglages</h3><div class="hint">Pays, thèmes, journaux, priorités, sujets suivis et articles « À lire ».</div>
-      <div class="grid"><button class="pick" id="bkExport">⬇ Exporter</button><button class="pick" id="bkImport">⬆ Importer</button></div>
+        <button class="act ${(draft.braveMode||'A')===k?'hot':''}" data-bm="${k}">${(draft.braveMode||'A')===k?'✓ Utilisé':'Utiliser'}</button></div>`).join('') : ''}`;
+  }
+  function backupBlock(){
+    return `<h3>Sauvegarde des réglages</h3><div class="hint">Pays, thèmes, journaux, priorités, sujets suivis et articles « À lire ».</div>
+      <div class="grid"><button class="pick" id="bkExport">Exporter</button><button class="pick" id="bkImport">Importer</button></div>
       <input type="file" id="bkFile" accept="application/json,.json" style="display:none">
       <button class="btn ghost" id="clearCache">Vider le cache des articles</button>`;
   }
+  let openSec = '';   // section dépliée
+  function sectionsHtml(){
+    const names = l => l.length ? l.join(', ') : 'Aucun', pr = Object.values(draft.prio||{});
+    const secs = [
+      ['pays','Pays', names(draft.countries.map(c=>COUNTRIES[c].name)), countriesBlock],
+      ['onglets','Onglets et ordre', names(tabList(draft).map(t=>t[1])), ()=>themesBlock()+orderBlock()],
+      ['journaux','Mes journaux', draft.journals.length ? names(draft.journals.map(j=>j.name)) : 'Ajouter un journal ou un flux RSS', journalsBlock],
+      ['region','Presse régionale', names((draft.regionals||[]).map(r=>r.name)), regionalBlock],
+      ['prio','Journaux prioritaires et masqués', pr.length ? `${pr.filter(v=>v==='p').length} prioritaire(s), ${pr.filter(v=>v==='h').length} masqué(s)` : 'Aucun', prioBlock],
+      ['look','Apparence et ouverture', `${{auto:'Comme le téléphone',light:'Clair',dark:'Sombre'}[draft.theme]||'Clair'}, ${draft.browser==='brave'?'Brave':'navigateur par défaut'}`, lookBlock],
+      ['data','Sauvegarde et avancé', 'Exporter, importer, cache, relais', ()=>backupBlock()+relayBlock()],
+    ];
+    return secs.map(([k,n,sum,f])=>`<section class="sec"><button class="sechead" data-sec="${k}" aria-expanded="${openSec===k}"><span><b>${n}</b><small>${esc(sum)}</small></span>${ic('chev')}</button><div class="secbody ${['pays','journaux','region','prio'].includes(k)?'solo':''}" ${openSec===k?'':'hidden'}>${f()}</div></section>`).join('');
+  }
   function draw(){
     let html='';
-    if(step===1){ $('#settingsTitle').textContent='Bienvenue — 1/2'; html = countriesBlock() + `<button class="btn" id="next" ${draft.countries.length?'':'disabled style="opacity:.5"'}>Suivant</button><button class="btn ghost" id="bkImport">⬆ Restaurer une sauvegarde</button><input type="file" id="bkFile" accept="application/json,.json" style="display:none">`; }
-    else if(step===2){ $('#settingsTitle').textContent='Bienvenue — 2/2'; html = themesBlock() + `<button class="btn" id="done">C’est parti</button><div class="hint" style="text-align:center;margin-top:10px">Tu pourras ajouter tes journaux dans ⚙ Réglages.</div>`; }
-    else { $('#settingsTitle').textContent='Réglages'; html = countriesBlock()+themesBlock()+orderBlock()+journalsBlock()+regionalBlock()+prioBlock()+advancedBlock()+`<button class="btn" id="done">Enregistrer</button>`; }
+    if(step===1){ $('#settingsTitle').textContent='Bienvenue — 1/2'; html = countriesBlock() + `<button class="btn" id="next" ${draft.countries.length?'':'disabled style="opacity:.5"'}>Suivant</button><button class="btn ghost" id="bkImport">Restaurer une sauvegarde</button><input type="file" id="bkFile" accept="application/json,.json" style="display:none">`; }
+    else if(step===2){ $('#settingsTitle').textContent='Bienvenue — 2/2'; html = themesBlock() + `<button class="btn" id="done">C’est parti</button><div class="hint" style="text-align:center;margin-top:10px">Tu pourras ajouter tes journaux dans Réglages.</div>`; }
+    else { $('#settingsTitle').textContent='Réglages'; html = sectionsHtml(); }
+    $('#settingsFoot').hidden = step!==0;
     body.innerHTML = html;
     const sugg = draft.countries.flatMap(c=>(PRESETS[c]||[]).map(([n,u])=>({n,u,c}))).filter(p=>!draft.journals.some(j=>j.url===p.u));
     body.onsubmit = e=>e.preventDefault();
     body.addEventListener('change', e=>{ if(e.target.id==='bkFile' && e.target.files[0]) importSettings(e.target.files[0]); });
     body.onclick = e=>{
       const b = e.target.closest('button'); if(!b) return;
-      if(b.dataset.pc){ const k=b.dataset.pc, i=draft.countries.indexOf(k);
+      if(b.dataset.sec){   // déplier sans redessiner : les champs en cours de saisie sont gardés
+        openSec = openSec===b.dataset.sec ? '' : b.dataset.sec;
+        body.querySelectorAll('.sechead').forEach(h=>{ const on=h.dataset.sec===openSec; h.setAttribute('aria-expanded', on); h.nextElementSibling.hidden=!on; });
+        if(openSec) b.scrollIntoView({block:'nearest'});
+      }
+      else if(b.dataset.pc){ const k=b.dataset.pc, i=draft.countries.indexOf(k);
         if(i>=0) draft.countries.splice(i,1); else if(draft.countries.length<3) draft.countries.push(k); else return toast('3 pays maximum');
         draw(); }
       else if(b.dataset.pt){ const k=b.dataset.pt, i=draft.themes.indexOf(k);
@@ -820,7 +886,7 @@ function openSettings(first){
       }
       else if(b.id==='clearCache'){ Object.keys(localStorage).filter(k=>k.startsWith('kq.c.')).forEach(k=>localStorage.removeItem(k)); for(const k in mem) delete mem[k]; toast('Cache vidé'); }
       else if(b.id==='next'){ if(draft.countries.length){ step=2; draw(); } }
-      else if(b.id==='done'){
+      else if(b.id==='done' || b.id==='saveBtn'){
         if(!draft.countries.length) return toast('Choisis au moins un pays');
         if($('#proxy')) draft.proxy = $('#proxy').value.trim();
         draft.journals = draft.journals.filter(j=>draft.countries.includes(j.country));
@@ -828,6 +894,7 @@ function openSettings(first){
         save(); applyTheme(); closeSettings(); renderHeader(); renderFeed();
       }
     };
+    $('#saveBtn').onclick = body.onclick;
     body.onchange = e=>{ const s=e.target; if(s.dataset.jt!==undefined) draft.journals[+s.dataset.jt].theme = s.value; };
   }
   draw();
@@ -838,13 +905,22 @@ function openSettings(first){
   if(!first) history.pushState({sheet:'settings'},'');
 }
 function closeSettings(){ settingsDirty=null; $('#leaveBar').classList.remove('open'); $('#settings').classList.remove('open'); }
-function applyTheme(){ if(S.theme==='auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme=S.theme; }
+const sysDark = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => S.theme==='dark' || (S.theme!=='light' && sysDark.matches);
+function applyTheme(){
+  const d = isDark(), b = $('#themeBtn');
+  document.documentElement.dataset.theme = d ? 'dark' : 'light';
+  $('#themeColor').content = d ? '#141210' : '#f6f3ee';
+  b.innerHTML = ic(d?'sun':'moon'); b.title = d ? 'Passer en clair' : 'Passer en sombre'; b.setAttribute('aria-label', b.title);
+}
+sysDark.addEventListener('change', applyTheme);
 
 /* ====== Événements ====== */
+$('#themeBtn').onclick = ()=>{ S.theme = isDark() ? 'light' : 'dark'; save(); applyTheme(); };
 $('#settingsBtn').onclick = ()=>openSettings(false);
 $('#settingsClose').onclick = ()=>history.back();
 $('#compareClose').onclick = ()=>history.back();
-$('#leaveSave').onclick = ()=>{ $('#leaveBar').classList.remove('open'); $('#done').click(); };
+$('#leaveSave').onclick = ()=>{ $('#leaveBar').classList.remove('open'); $('#saveBtn').click(); };
 $('#leaveDrop').onclick = ()=>{ settingsDirty=null; history.back(); };
 $('#leaveStay').onclick = ()=>$('#leaveBar').classList.remove('open');
 window.addEventListener('popstate', ()=>{
@@ -866,13 +942,13 @@ $('#feed').onclick = e=>{
   else if(b.dataset.act==='save'){
     const i=S.saved.findIndex(s=>s.id===a.id);
     if(i>=0){ S.saved.splice(i,1); toast('Retiré'); } else { S.saved.unshift(a); S.saved=S.saved.slice(0,100); toast('Gardé pour plus tard'); }
-    save(); if(S.tab==='saved') renderSaved(); else b.textContent = i>=0?'☆ À lire':'★ Gardé';
+    save(); if(S.tab==='saved') renderSaved(); else b.outerHTML = saveBtn(i<0);
   }
   else if(b.dataset.act==='srcmenu'){
     const ex = cardEl.querySelector('.srcmenu'); if(ex){ ex.remove(); return; }
     const cur = prioOf(a.source);
     cardEl.querySelector('.meta').insertAdjacentHTML('afterend', `<div class="srcmenu">
-      <button class="act ${cur==='p'?'on':''}" data-act="setprio" data-v="p">★ Prioritaire</button>
+      <button class="act ${cur==='p'?'on':''}" data-act="setprio" data-v="p">${ic('star','full')}Prioritaire</button>
       <button class="act ${!cur?'on':''}" data-act="setprio" data-v="">Normal</button>
       <button class="act ${cur==='h'?'on':''}" data-act="setprio" data-v="h">Masquer</button></div>`);
   }
@@ -896,10 +972,12 @@ $('#feed').onclick = e=>{
     const ex = cardEl.querySelector('.others'); if(ex){ ex.remove(); b.classList.remove('hot'); return; }
     b.classList.add('hot');
     const q = keywords(a.title, COUNTRIES[a.country]?.lang||'fr') || a.title;
-    cardEl.insertAdjacentHTML('beforeend', `<div class="others"><form class="q"><input value="${esc(q)}"><button class="act hot">↻</button></form><div class="res"><div class="status">Recherche…</div></div></div>`);
+    cardEl.insertAdjacentHTML('beforeend', `<div class="others"><form class="q"><input value="${esc(q)}" aria-label="Mots-clés"><button class="act hot" aria-label="Relancer la recherche">${ic('search')}</button></form><div class="res"><div class="status">Recherche…</div></div></div>`);
     runOthers(a, cardEl.querySelector('.others'), q);
   }
 };
+/* pose les icônes des boutons fixes */
+document.querySelectorAll('[data-ic]').forEach(b=>b.innerHTML=ic(b.dataset.ic));
 document.addEventListener('click', e=>{
   const m = e.target.closest('.trmini'); if(!m) return;
   e.preventDefault(); e.stopPropagation();
@@ -936,8 +1014,8 @@ async function runOthers(a, panel, q){
 $('#followBtn').onclick = ()=>{
   if(!cmp) return;
   const i=S.follows.findIndex(f=>f.label===cmp.label);
-  if(i>=0){ S.follows.splice(i,1); $('#followBtn').textContent='☆'; toast('Sujet retiré'); }
-  else { S.follows.unshift({label:cmp.label, query:cmp.query, countries:cmp.countries, queries:{...cmp.queries}}); $('#followBtn').textContent='★'; toast('Sujet suivi (onglet Comparer)'); }
+  if(i>=0){ S.follows.splice(i,1); setFollow(false); toast('Sujet retiré'); }
+  else { S.follows.unshift({label:cmp.label, query:cmp.query, countries:cmp.countries, queries:{...cmp.queries}}); setFollow(true); toast('Sujet suivi (onglet Comparer)'); }
   save(); if(S.tab==='compare') renderCompareHome();
 };
 $('#compareDots').onclick = e=>{ const b=e.target.closest('button'); if(!b) return; $('#compareCols').children[+b.dataset.col]?.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'}); };
