@@ -206,8 +206,9 @@ const PRESETS = {
 };
 /* Journaux mêlés d'office à « À la une » (flux directs : liens directs et photos) */
 const DIRECT_UNE = {
-  FR:['Le Monde','Le Figaro','Libération','franceinfo','France 24'],
-  ES:['El País','El Mundo','ABC','La Vanguardia'],
+  // les flux classés par la rédaction d'abord, ceux en simple ordre d'arrivée à la fin
+  FR:['Le Monde','franceinfo','France 24','Le Figaro','Libération'],
+  ES:['El País','La Vanguardia','El Mundo','ABC'],
 };
 const DIRECT_MAX = 12;                  // articles gardés par flux direct
 const MAX_AGE = 36*3600*1000;           // au-delà, un article ne sert qu'à compléter un onglet trop vide
@@ -447,17 +448,17 @@ async function renderFeed(force){
   if(google) countries.forEach(c=>jobs.push(loadFeed(`gn.${c}.${tab}`, gnUrl(c,tab), c, '', force).catch(e=>({err:COUNTRIES[c].name}))));
   S.journals.filter(j=>countries.includes(j.country) && (tab==='journaux' || j.theme===tab))
     .forEach(j=>jobs.push(loadFeed(`j.${j.id}`, j.url, j.country, j.name, force).then(items=>items.map(i=>({...i, source:j.name, journal:true}))).catch(()=>({err:j.name}))));
-  if(tab==='une') countries.forEach(c=>(DIRECT_UNE[c]||[]).forEach(n=>{
+  if(tab==='une') countries.forEach(c=>(DIRECT_UNE[c]||[]).forEach((n,f)=>{
     const p = (PRESETS[c]||[]).find(x=>x[0]===n);
     if(!p || S.journals.some(j=>j.url===p[1] && j.theme==='une')) return;
-    jobs.push(within(loadFeed(`d.${hash(p[1])}`, p[1], c, n, force).then(items=>items.slice(0,DIRECT_MAX).map(i=>({...i, source:n, journal:true}))).catch(()=>({err:n})), 6000));
+    jobs.push(within(loadFeed(`d.${hash(p[1])}`, p[1], c, n, force).then(items=>items.slice(0,DIRECT_MAX).map((i,k)=>({...i, source:n, journal:true, rank:2+k*3+f/10}))).catch(()=>({err:n})), 6000));
   }));
   const stP = google ? getText('data/status.json',{cache:'no-cache'}).then(JSON.parse).catch(()=>null) : Promise.resolve(null);
   const [res, st] = await Promise.all([Promise.all(jobs), stP]);
   if(tok!==renderToken) return;
   const stLine = st && st.updated ? `<div class="status">Google Actualités · mis à jour il y a ${ago(st.updated)}</div>` : '';
   const errs = res.filter(r=>r&&r.err).map(r=>r.err);
-  let items = res.filter(Array.isArray).map(l=>l.map((a,i)=>({...a, rank:i}))).flat();
+  let items = res.filter(Array.isArray).map(l=>l.map((a,i)=>({...a, rank:a.rank ?? i + (Date.now()-a.date > 12*3600*1000 ? 10 : 0)}))).flat();   // les sujets de plus de 12 h reculent
   const seen = new Set(); items = items.filter(i=>!seen.has(i.id)&&seen.add(i.id));
   if(google) items = mergeSame(items);
   // « À la une » : ordre d'importance donné par Google et les rédactions ; ailleurs : le plus récent d'abord
