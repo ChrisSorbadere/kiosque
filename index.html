@@ -49,7 +49,9 @@ main{max-width:760px;margin:0 auto;padding:12px 16px 90px;min-height:70vh}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:var(--shadow)}
 .meta{display:flex;align-items:center;gap:6px;color:var(--ink3);font-size:12.5px;margin-bottom:6px}
 .logo{width:18px;height:18px;border-radius:4px;background:#fff;object-fit:contain;flex-shrink:0}
-.meta .src{color:var(--ink2);font-weight:600;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0}
+.meta .src{color:var(--ink2);font-weight:600;max-width:60%;min-width:0;display:inline-flex;align-items:center;white-space:nowrap;padding:0}
+.meta .src .nm{overflow:hidden;text-overflow:ellipsis}
+.meta .src .pin{flex-shrink:0}
 .meta .src.p{color:var(--accent)}
 .pin{display:inline-block;margin-left:5px;padding:0 7px;border-radius:999px;border:1px solid var(--ink3);font-size:12px;line-height:18px;color:var(--ink2)}
 .src.p .pin{border-color:var(--accent);color:var(--accent)}
@@ -107,6 +109,10 @@ h3{font-family:Georgia,serif;font-size:16px;margin:22px 0 6px}
 .form2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .form2 .full{grid-column:1/-1}
 
+.leave{display:none;padding:14px 16px calc(env(safe-area-inset-bottom) + 16px);background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.12)}
+.leave.open{display:block}
+.leave .btn{margin-top:8px}
+
 /* Compare */
 .cols{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;flex:1;padding:12px 16px 30px;align-items:flex-start}
 .col{flex:0 0 min(88vw,360px);scroll-snap-align:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;max-height:100%;overflow-y:auto}
@@ -146,6 +152,8 @@ h3{font-family:Georgia,serif;font-size:16px;margin:22px 0 6px}
 <section class="sheet" id="settings">
   <div class="sheethead"><h2 id="settingsTitle">Réglages</h2><button class="iconbtn" id="settingsClose">✕</button></div>
   <div class="sheetbody" id="settingsBody"></div>
+  <div class="leave" id="leaveBar" role="alertdialog" aria-label="Changements non enregistrés"><b>Changements non enregistrés</b>
+    <button class="btn" id="leaveSave">Enregistrer</button><button class="btn ghost" id="leaveDrop">Quitter sans enregistrer</button><button class="btn ghost" id="leaveStay">Continuer les réglages</button></div>
 </section>
 
 <!-- Comparaison -->
@@ -190,15 +198,23 @@ const THEMES = {
 const PRESETS = {
   FR:[['Le Monde','https://www.lemonde.fr/rss/une.xml'],['Le Figaro','https://www.lefigaro.fr/rss/figaro_actualites.xml'],['Libération','https://www.liberation.fr/arc/outboundfeeds/rss-all/?outputType=xml'],['franceinfo','https://www.francetvinfo.fr/titres.rss'],['France 24','https://www.france24.com/fr/rss']],
   ES:[['El País','https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada'],['El Mundo','https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml'],['ABC','https://www.abc.es/rss/2.0/portada/'],['La Vanguardia','https://www.lavanguardia.com/rss/home.xml'],['elDiario.es','https://www.eldiario.es/rss/']],
-  BE:[['Le Soir','https://www.lesoir.be/rss2/2/cible_principale']],
+  BE:[['La Libre','https://www.lalibre.be/arc/outboundfeeds/rss/?outputType=xml'],['RTBF Info','https://rss.rtbf.be/article/rss/highlight_rtbf_info.xml?source=internal']],
   GB:[['BBC News','https://feeds.bbci.co.uk/news/rss.xml'],['The Guardian','https://www.theguardian.com/uk/rss']],
   US:[['New York Times','https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml'],['NPR','https://feeds.npr.org/1001/rss.xml']],
   DE:[['Tagesschau','https://www.tagesschau.de/xml/rss2/'],['Der Spiegel','https://www.spiegel.de/schlagzeilen/index.rss']],
   IT:[['ANSA','https://www.ansa.it/sito/ansait_rss.xml'],['la Repubblica','https://www.repubblica.it/rss/homepage/rss2.0.xml']],
 };
+/* Journaux mêlés d'office à « À la une » (flux directs : liens directs et photos) */
+const DIRECT_UNE = {
+  FR:['Le Monde','Le Figaro','Libération','franceinfo','France 24'],
+  ES:['El País','El Mundo','ABC','La Vanguardia'],
+};
+const DIRECT_MAX = 12;                  // articles gardés par flux direct
+const MAX_AGE = 36*3600*1000;           // au-delà, un article ne sert qu'à compléter un onglet trop vide
+const MIN_ITEMS = 8;                    // nombre d'articles visé par pays avant d'écarter les anciens
 const DEFAULT_PROXY = 'https://kiosque-relais.chrissorbadere.workers.dev';
 const STOP = {
-  fr:'le la les un une des du de d l au aux et ou en à a dans par pour sur avec sans sous ce cette ces son sa ses leur leurs qui que quoi dont est sont été être a ont fait plus moins pas ne se s qu il elle ils elles on nous vous après avant contre entre selon vers comme mais donc car aussi très tout tous toute toutes',
+  fr:'le la les un une des du de d l au aux et ou en à a dans par pour sur avec sans sous ce cette ces son sa ses leur leurs qui que quoi dont est sont été être a ont fait plus moins pas ne se s qu il elle ils elles on nous vous après avant contre entre selon vers comme mais donc car aussi très tout tous toute toutes toujours encore déjà jamais',
   es:'el la los las un una unos unas de del al y o en a por para con sin sobre entre tras ante bajo que se su sus lo le les es son fue ha han más menos no como pero ya muy este esta estos estas ese esa desde hasta según',
   en:'the a an of to in on for with without and or but is are was were be been has have had it its this that these those as at by from after before over under into than more less not no who what says said will would can',
   de:'der die das den dem des ein eine einer eines und oder in im am an auf für mit ohne von vom zu zum zur ist sind war wurde hat haben nicht nach vor über unter bei aus als auch wie',
@@ -218,20 +234,49 @@ function load(){ try{
   const v=Object.assign({}, defaults, JSON.parse(localStorage.getItem(KEY)||'{}'));
   if(/media-proxy/.test(v.proxy)) v.proxy='';
   if(!v.regInit){ v.regionals = v.regionals || REGIONAL_PRESETS.map(r=>({...r})); if(!v.themes.includes('REGION')) v.themes=[...v.themes,'REGION']; v.regInit=true; }
+  normPrio(v);
   return v; }catch(e){ return {...defaults}; } }
 function regionalUrl(r){
   const c=COUNTRIES[r.country]||COUNTRIES.ES;
   return `https://www.bing.com/news/search?q=${encodeURIComponent('site:'+r.site)}&format=rss&cc=${c.gl}&setlang=${c.lang}&count=30`;
 }
 function cleanSite(u){ return (u||'').trim().toLowerCase().replace(/^https?:\/\//,'').replace(/^www\./,'').replace(/\/.*$/,''); }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+function save(){
+  const v = JSON.stringify(S);
+  try{ localStorage.setItem(KEY, v); return; }catch(e){}
+  trimCache(0);   // stockage plein : les réglages et favoris passent avant le cache des articles
+  try{ localStorage.setItem(KEY, v); }catch(e){ toast('Stockage plein : modification non enregistrée'); }
+}
 const mem = {}; // cache mémoire des flux
 function cacheGet(k){ if(mem[k]) return mem[k]; try{ const v=JSON.parse(localStorage.getItem('kq.c.'+k)||'null'); if(v) mem[k]=v; return v; }catch(e){ return null; } }
-function cacheSet(k,v){ mem[k]=v; try{ localStorage.setItem('kq.c.'+k, JSON.stringify(v)); }catch(e){ /* quota : on ignore */ } }
+/* L'espace de stockage est partagé avec les autres applis : seuls les fils (allégés, pour le hors ligne)
+   et les traductions y sont gardés ; les recherches restent en mémoire. */
+const CACHE_MAX = 600000;   // caractères
+function cacheSet(k,v){
+  mem[k]=v;
+  if(/^[so]\./.test(k)) return;
+  const kept = v.items ? {t:v.t, cut:true, items:v.items.slice(0,20).map(i=>({...i, related:(i.related||[]).slice(0,3)}))} : {...v, t:Date.now()};
+  try{ localStorage.setItem('kq.c.'+k, JSON.stringify(kept)); }catch(e){}
+  trimCache(CACHE_MAX);
+}
+function trimCache(max){
+  try{
+    const all = Object.keys(localStorage).filter(k=>k.startsWith('kq.c.')).map(k=>{ const v=localStorage.getItem(k)||''; return {k, n:k.length+v.length, t:+(v.match(/"t":(\d+)/)||[])[1]||0}; });
+    let total = all.reduce((n,x)=>n+x.n,0);
+    for(const x of all.sort((a,b)=>a.t-b.t)){ if(total<=max) break; localStorage.removeItem(x.k); total-=x.n; }
+  }catch(e){}
+}
+function cleanCache(){   // anciennes recherches et fils de plus de 3 jours
+  try{ Object.keys(localStorage).filter(k=>/^kq\.c\.[so]\./.test(k)).forEach(k=>localStorage.removeItem(k));
+    Object.keys(localStorage).filter(k=>/^kq\.c\.(gn|j|r|d)\./.test(k)).forEach(k=>{ const t=+((localStorage.getItem(k)||'').match(/"t":(\d+)/)||[])[1]||0; if(Date.now()-t>3*24*3600*1000) localStorage.removeItem(k); });
+    trimCache(CACHE_MAX); }catch(e){}
+}
 
 /* ====== Utilitaires ====== */
 const $ = s => document.querySelector(s);
 const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* N'accepte que les adresses http(s) : un flux ne peut pas glisser de lien « javascript: » */
+function safeUrl(u){ try{ const x=new URL(String(u||'').trim()); return /^https?:$/.test(x.protocol) ? x.href : ''; }catch(e){ return ''; } }
 function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('show'),2200); }
 function ago(d){ if(!d) return ''; const m=Math.round((Date.now()-d)/60000); if(m<1) return 'à l’instant'; if(m<60) return m+' min'; const h=Math.round(m/60); if(h<24) return h+' h'; const j=Math.round(h/24); return j+' j'; }
 function siteOf(a){ if(a.site) return a.site; try{ return new URL(a.journal ? (S.journals.find(j=>j.name===a.source)?.url||a.link) : a.link).hostname.replace(/^www\./,''); }catch(e){ return ''; } }
@@ -258,7 +303,8 @@ function langOf(a){ if(!a._lang) a._lang = detectLang(a.title+' '+(a.desc||''), 
 function isForeign(a){ return langOf(a)!=='fr'; }
 function trMini(a){ return isForeign(a) ? `<button class="trmini" data-trt="${esc(a.title)}" data-lang="${langOf(a)}">FR</button>` : ''; }
 /* Journaux prioritaires / masqués */
-function srcKey(name){ return (name||'').toLowerCase().replace(/\s+via msn$/,'').trim(); }
+function srcKey(name){ return (name||'').toLowerCase().replace(/\s+(via|on|en) msn$/,'').replace(/\.(fr|es|com|be|ch|it|de|pt)$/,'').trim(); }
+function normPrio(v){ for(const p of ['prio','prioNames']) v[p] = Object.fromEntries(Object.entries(v[p]||{}).map(([k,x])=>[srcKey(k),x])); }
 function prioOf(name){ return (S.prio||{})[srcKey(name)] || ''; }
 const PRIO_FRESH = 6*3600*1000;   // un journal prioritaire ne passe devant que pour ses articles de moins de 6 h
 function applyPrio(list){
@@ -299,16 +345,18 @@ function parseFeed(xml, country, fallbackSource){
     let title = (g('title')?.textContent||'').trim();
     let link = g('link')?.getAttribute('href') || g('link')?.textContent?.trim() || '';
     const srcEl = g('source');
+    link = link.trim();
     let source = srcEl?.textContent?.trim() || g('News:Source')?.textContent?.trim() || fallbackSource || '';
     if(/bing\.com\/news\/apiclick/.test(link)){ try{ link = new URL(link).searchParams.get('url') || link; }catch(e){} }
+    link = safeUrl(link);
     if(srcEl && title.endsWith(' - '+source)) title = title.slice(0, -(source.length+3));
     const dateTxt = g('pubDate')?.textContent || g('published')?.textContent || g('updated')?.textContent || g('dc:date')?.textContent;
     const date = dateTxt ? Date.parse(dateTxt) || 0 : 0;
     const rawDesc = g('description')?.textContent || g('summary')?.textContent || g('content')?.textContent || '';
     let related = [], desc = '';
-    if(/news\.google\./.test(link) && /<li>/i.test(rawDesc)){
+    if(/news\.google\./.test(link)){   // Google n'envoie pas de résumé, seulement les titres voisins
       const d = new DOMParser().parseFromString(rawDesc,'text/html');
-      related = [...d.querySelectorAll('li')].map(li=>{ const a=li.querySelector('a'); return a?{title:a.textContent.trim(), link:a.href, source:li.querySelector('font')?.textContent.trim()||''}:null; }).filter(Boolean).slice(1,8);
+      related = [...d.querySelectorAll('li')].map(li=>{ const a=li.querySelector('a'); return a?{title:a.textContent.trim(), link:safeUrl(a.getAttribute('href')), source:li.querySelector('font')?.textContent.trim()||''}:null; }).filter(x=>x&&x.link).slice(1,8);
     } else {
       desc = new DOMParser().parseFromString(rawDesc,'text/html').body.textContent.replace(/\s+/g,' ').trim().slice(0,260);
     }
@@ -317,24 +365,51 @@ function parseFeed(xml, country, fallbackSource){
     if(media && /image|jpe?g|png|webp/i.test((media.getAttribute('type')||'')+(media.getAttribute('url')||'')) ) img = media.getAttribute('url');
     if(!img && g('News:Image')) img = g('News:Image').textContent.trim().replace(/^http:/,'https:');
     if(!img){ const m = rawDesc.match(/<img[^>]+src=["']([^"']+)/i); if(m) img=m[1]; }
+    img = safeUrl(img);
     let site = '';
     try{ site = new URL(srcEl?.getAttribute('url') || (/news\.google\./.test(link) ? '' : link)).hostname.replace(/^www\./,''); }catch(e){}
     if(img && /bing\.com\/th\?/.test(img)) img += '&w=200&h=200&c=7';
     return {title, link, source, site, date, desc, related, img, country, id:hash(link||title)};
-  }).filter(a=>a.title);
+  }).filter(a=>a.title && a.link);
 }
 
 async function loadFeed(key, url, country, srcName, force){
   const c = cacheGet(key);
-  if(c && !force && Date.now()-c.t < 10*60*1000) return c.items;
-  try{
-    const items = parseFeed(await fetchText(url), country, srcName);
-    cacheSet(key,{t:Date.now(), items});
-    return items;
-  }catch(e){
-    if(c) return c.items;
-    throw e;
+  if(c && !force && !c.cut && Date.now()-c.t < 10*60*1000) return c.items;
+  for(let n=0;;n++){
+    try{
+      const items = parseFeed(await fetchText(url), country, srcName);
+      if(items.length || !/^[so]\./.test(key)) cacheSet(key,{t:Date.now(), items});
+      return items;
+    }catch(e){
+      // Bing et certains journaux refusent parfois une requête : un second essai suffit en général
+      if(n===0 && !/^data\//.test(url) && e.name!=='AbortError'){ await new Promise(r=>setTimeout(r,1200)); continue; }
+      if(c) return c.items;
+      throw e;
+    }
   }
+}
+/* Attend au plus ms ; le chargement continue et servira au prochain affichage */
+function within(p, ms){ return Promise.race([p, new Promise(r=>setTimeout(()=>r([]),ms))]); }
+
+/* Même article venu de Google et du flux direct : garder le lien direct, avec le rang et les titres voisins de Google */
+const normTitle = t => (t||'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+function mergeSame(items){
+  const by = new Map(), out = [];
+  for(const it of items){
+    const k = srcKey(it.source)+'|'+normTitle(it.title), o = by.get(k);
+    if(!o){ const x={...it}; by.set(k,x); out.push(x); continue; }
+    const g = /news\.google\./.test(it.link) ? it : o, d = g===it ? o : it;
+    const rank = Math.min(o.rank??1e9, it.rank??1e9), related = (g.related||[]).length ? g.related : d.related;
+    Object.assign(o, d, {rank, related, date:Math.max(o.date||0, it.date||0)});
+  }
+  return out;
+}
+/* Écarte les articles de plus de 36 h, sauf pour compléter un pays qui en aurait trop peu (ils passent alors à la fin) */
+function freshFirst(list){
+  const old = a => a.date && Date.now()-a.date > MAX_AGE;
+  const fresh = list.filter(a=>!old(a));
+  return [...fresh, ...list.filter(old).sort((a,b)=>b.date-a.date).slice(0, Math.max(0, MIN_ITEMS-fresh.length))];
 }
 
 /* ====== Rendu principal ====== */
@@ -372,15 +447,23 @@ async function renderFeed(force){
   if(google) countries.forEach(c=>jobs.push(loadFeed(`gn.${c}.${tab}`, gnUrl(c,tab), c, '', force).catch(e=>({err:COUNTRIES[c].name}))));
   S.journals.filter(j=>countries.includes(j.country) && (tab==='journaux' || j.theme===tab))
     .forEach(j=>jobs.push(loadFeed(`j.${j.id}`, j.url, j.country, j.name, force).then(items=>items.map(i=>({...i, source:j.name, journal:true}))).catch(()=>({err:j.name}))));
+  if(tab==='une') countries.forEach(c=>(DIRECT_UNE[c]||[]).forEach(n=>{
+    const p = (PRESETS[c]||[]).find(x=>x[0]===n);
+    if(!p || S.journals.some(j=>j.url===p[1] && j.theme==='une')) return;
+    jobs.push(within(loadFeed(`d.${hash(p[1])}`, p[1], c, n, force).then(items=>items.slice(0,DIRECT_MAX).map(i=>({...i, source:n, journal:true}))).catch(()=>({err:n})), 6000));
+  }));
   const stP = google ? getText('data/status.json',{cache:'no-cache'}).then(JSON.parse).catch(()=>null) : Promise.resolve(null);
   const [res, st] = await Promise.all([Promise.all(jobs), stP]);
   if(tok!==renderToken) return;
   const stLine = st && st.updated ? `<div class="status">Google Actualités · mis à jour il y a ${ago(st.updated)}</div>` : '';
   const errs = res.filter(r=>r&&r.err).map(r=>r.err);
-  let items = res.filter(Array.isArray).flat();
+  let items = res.filter(Array.isArray).map(l=>l.map((a,i)=>({...a, rank:i}))).flat();
   const seen = new Set(); items = items.filter(i=>!seen.has(i.id)&&seen.add(i.id));
+  if(google) items = mergeSame(items);
+  // « À la une » : ordre d'importance donné par Google et les rédactions ; ailleurs : le plus récent d'abord
+  items.sort(tab==='une' ? (a,b)=>a.rank-b.rank || b.date-a.date : (a,b)=>b.date-a.date);
+  if(google) items = countries.flatMap(c=>freshFirst(items.filter(i=>i.country===c)));
   // Alterner les pays pour éviter qu'un seul ne domine le haut du fil
-  items.sort((a,b)=>b.date-a.date);
   if(countries.length>1 && tab!=='journaux'){
     const byC = countries.map(c=>items.filter(i=>i.country===c)); const mixed=[];
     for(let k=0; byC.some(l=>l.length); k++) byC.forEach(l=>{ if(l.length) mixed.push(l.shift()); });
@@ -403,12 +486,12 @@ async function renderFeed(force){
 function card(a, lead){
   const c = COUNTRIES[a.country]; const saved = S.saved.some(s=>s.id===a.id);
   return `<article class="card ${lead?'lead':''}" data-id="${a.id}">
-    <div class="meta"><span>${c?c.flag:''}</span>${logo(a)}<button class="src ${prioOf(a.source)==='p'?'p':''}" data-act="srcmenu" title="Priorité de ce journal">${esc(a.source)}<span class="pin">${prioOf(a.source)==='p'?'★':'☆'}</span></button><span>· ${ago(a.date)}</span></div>
+    <div class="meta"><span>${c?c.flag:''}</span>${logo(a)}<button class="src ${prioOf(a.source)==='p'?'p':''}" data-act="srcmenu" title="Priorité de ce journal"><span class="nm">${esc(a.source)}</span><span class="pin">${prioOf(a.source)==='p'?'★':'☆'}</span></button><span>· ${ago(a.date)}</span></div>
     <div class="row"><div style="flex:1;min-width:0">
-      <a class="title" href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.title)}</a>
+      <a class="title" href="${esc(safeUrl(a.link))}" target="_blank" rel="noopener">${esc(a.title)}</a>
       ${a.desc?`<div class="desc">${esc(a.desc)}</div>`:''}
       <div class="trslot"></div>
-    </div>${a.img?`<img class="thumb" src="${esc(a.img)}" loading="lazy" alt="" onerror="this.remove()">`:''}</div>
+    </div>${a.img?`<img class="thumb" src="${esc(safeUrl(a.img))}" loading="lazy" alt="" onerror="this.remove()">`:''}</div>
     <div class="actions">
       <button class="act hot" data-act="compare">⇄ Comparer</button>
       <button class="act" data-act="others">Autres titres</button>
@@ -462,12 +545,26 @@ async function translate(text, from, to){
 }
 const TR_FAIL = r => r==='' ? 'Langue non reconnue par le traducteur.' : 'Traduction indisponible (quota du jour atteint ?)';
 function keywords(text, lang, max=5){
-  const stop = new Set((STOP[lang]||'').split(' '));
-  const words = text.replace(/[«»"“”’'(),.:;!?¿¡–—\-]/g,' ').split(/\s+/).filter(w=>w.length>2 && !stop.has(w.toLowerCase()));
-  const uniq=[...new Set(words)];
-  // Priorité aux noms propres et aux mots longs
-  uniq.sort((a,b)=>(/^[A-ZÀ-Ý]/.test(b)-/^[A-ZÀ-Ý]/.test(a)) || b.length-a.length);
-  return uniq.slice(0,max).join(' ');
+  const stop = new Set((STOP[lang]||'').split(' ')), isStop = w => stop.has(w.toLowerCase());
+  const cap = w => /^\p{Lu}/u.test(w), acro = w => /^\p{Lu}{2,}$/u.test(w), link = /^(de|du|des|del|della|di|da|do|dos|la|le|van|von|der|den|bin|ben|al|el)$/i;
+  const parts = text.replace(/\b\d{1,2}[\/.]\d{1,2}([\/.]\d{2,4})?\b/g,' ').split(/[«»"“”‘(),.:;!?¿¡–—|\/]+/).map(p=>p.split(/[\s’']+/).filter(Boolean)).filter(p=>p.length);
+  const all = parts.flat(), titleCase = all.length>4 && all.filter(w=>cap(w)).length > all.length*0.6;   // titres anglais Tout En Majuscules
+  const names = [], words = [];
+  for(const p of parts) for(let i=0;i<p.length;){
+    if(!titleCase && cap(p[i]) && !(isStop(p[i]) && !acro(p[i]))){
+      let j=i+1;   // nom propre : mots à majuscule, reliés au besoin par « de », « Le », « van »…
+      while(j<p.length && j-i<4 && ((cap(p[j]) && !(isStop(p[j]) && !link.test(p[j]))) || (link.test(p[j]) && j+1<p.length && cap(p[j+1])))) j++;
+      while(j-i>1 && link.test(p[j-1])) j--;
+      const run = p.slice(i,j);
+      // un mot seul en début de phrase n'est pas forcément un nom propre
+      if(run.length>1 || acro(run[0]) || i>0) names.push(run); else words.push(run[0]);
+      i=j;
+    } else words.push(p[i++]);
+  }
+  const out = [], has = w => out.some(o=>o.toLowerCase()===w.toLowerCase());
+  for(const n of names){ const isNew=n.filter(w=>!has(w)); if(isNew.length && out.length+n.length<=max) out.push(...(isNew.length===n.length?n:isNew.filter(w=>!link.test(w)))); }
+  words.filter(w=>w.length>2 && !isStop(w) && !/^\d+$/.test(w)).sort((a,b)=>(!titleCase && b.length>3 && cap(b))-(!titleCase && a.length>3 && cap(a)) || b.length-a.length).forEach(w=>{ if(out.length<max && !has(w)) out.push(w); });
+  return out.join(' ');
 }
 let cmp = null;
 async function openCompare(topic){
@@ -514,6 +611,7 @@ function articleToTopic(a){
 }
 
 /* ====== Réglages ====== */
+let settingsDirty = null;   // indique si les réglages ouverts ont des changements non enregistrés
 function openSettings(first){
   const draft = JSON.parse(JSON.stringify(S));
   let step = first ? 1 : 0;
@@ -711,17 +809,25 @@ function openSettings(first){
     body.onchange = e=>{ const s=e.target; if(s.dataset.jt!==undefined) draft.journals[+s.dataset.jt].theme = s.value; };
   }
   draw();
+  const snap = () => JSON.stringify(draft) + '|' + ($('#proxy') ? $('#proxy').value.trim() : '');
+  const initial = snap();
+  settingsDirty = first ? null : () => snap() !== initial;
   $('#settings').classList.add('open');
   if(!first) history.pushState({sheet:'settings'},'');
 }
-function closeSettings(){ $('#settings').classList.remove('open'); }
+function closeSettings(){ settingsDirty=null; $('#leaveBar').classList.remove('open'); $('#settings').classList.remove('open'); }
 function applyTheme(){ if(S.theme==='auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme=S.theme; }
 
 /* ====== Événements ====== */
 $('#settingsBtn').onclick = ()=>openSettings(false);
 $('#settingsClose').onclick = ()=>history.back();
 $('#compareClose').onclick = ()=>history.back();
-window.addEventListener('popstate', ()=>{ $('#compare').classList.remove('open'); if(S.countries.length) closeSettings(); });
+$('#leaveSave').onclick = ()=>{ $('#leaveBar').classList.remove('open'); $('#done').click(); };
+$('#leaveDrop').onclick = ()=>{ settingsDirty=null; history.back(); };
+$('#leaveStay').onclick = ()=>$('#leaveBar').classList.remove('open');
+window.addEventListener('popstate', ()=>{
+  if(settingsDirty && settingsDirty()){ history.pushState({sheet:'settings'},''); $('#leaveBar').classList.add('open'); return; }
+  $('#compare').classList.remove('open'); if(S.countries.length) closeSettings(); });
 $('#refreshBtn').onclick = ()=>{ renderFeed(true); toast('Actualisation…'); };
 $('#flags').onclick = e=>{ const b=e.target.closest('.flag'); if(!b) return;
   let v = [...visibleCountries()]; const c=b.dataset.c;
@@ -871,6 +977,7 @@ function importSettings(file){
       const d = JSON.parse(r.result);
       if(d.app!=='kiosque' || !d.settings || !Array.isArray(d.settings.countries)) throw new Error('format');
       BACKUP_KEYS.forEach(k=>{ if(k in d.settings) S[k] = d.settings[k]; });
+      normPrio(S);
       S.visible = null; save(); applyTheme(); closeSettings(); renderHeader(); renderFeed();
       toast('Réglages restaurés');
     }catch(e){ toast('Fichier non reconnu'); }
@@ -879,7 +986,7 @@ function importSettings(file){
 }
 
 /* ====== Démarrage ====== */
-applyTheme();
+applyTheme(); cleanCache();
 if(!S.countries.length){ openSettings(true); }
 else { renderHeader(); renderFeed(); }
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
