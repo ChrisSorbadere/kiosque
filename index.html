@@ -204,12 +204,33 @@ const PRESETS = {
   DE:[['Tagesschau','https://www.tagesschau.de/xml/rss2/'],['Der Spiegel','https://www.spiegel.de/schlagzeilen/index.rss']],
   IT:[['ANSA','https://www.ansa.it/sito/ansait_rss.xml'],['la Repubblica','https://www.repubblica.it/rss/homepage/rss2.0.xml']],
 };
-/* Journaux mêlés d'office à « À la une » (flux directs : liens directs et photos) */
-const DIRECT_UNE = {
-  // les flux classés par la rédaction d'abord, ceux en simple ordre d'arrivée à la fin
-  FR:['Le Monde','franceinfo','France 24','Le Figaro','Libération'],
-  ES:['El País','La Vanguardia','El Mundo','ABC'],
+/* Flux directs mêlés d'office aux onglets (liens directs et photos).
+   Les flux classés par la rédaction d'abord, ceux en simple ordre d'arrivée à la fin.
+   Sans adresse : celle de PRESETS. */
+const DIRECT = {
+  une:{
+    FR:[['Le Monde'],['franceinfo'],['France 24'],['Le Figaro'],['Libération']],
+    ES:[['El País'],['La Vanguardia'],['El Mundo'],['ABC']],
+  },
+  WORLD:{ES:[
+    ['El País','https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/internacional/portada'],
+    ['La Vanguardia','https://www.lavanguardia.com/rss/internacional.xml'],
+    ['El Mundo','https://e00-elmundo.uecdn.es/elmundo/rss/internacional.xml'],
+    ['ABC','https://www.abc.es/rss/2.0/internacional/'],
+  ]},
+  NATION:{ES:[   // sans ABC : son flux « España » est noyé de nouvelles locales
+    ['El País','https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/espana/portada'],
+    ['La Vanguardia','https://www.lavanguardia.com/rss/politica.xml'],
+    ['El Mundo','https://e00-elmundo.uecdn.es/elmundo/rss/espana.xml'],
+  ]},
+  BUSINESS:{ES:[
+    ['El País','https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/economia/portada'],
+    ['La Vanguardia','https://www.lavanguardia.com/rss/economia.xml'],
+    ['El Mundo','https://e00-elmundo.uecdn.es/elmundo/rss/economia.xml'],
+    ['ABC','https://www.abc.es/rss/2.0/economia/'],
+  ]},
 };
+const directFeeds = (tab, c) => (DIRECT[tab]?.[c]||[]).map(([n,u])=>[n, u || PRESETS[c].find(x=>x[0]===n)[1]]);
 const DIRECT_MAX = 12;                  // articles gardés par flux direct
 const MAX_AGE = 36*3600*1000;           // au-delà, un article ne sert qu'à compléter un onglet trop vide
 const MIN_ITEMS = 8;                    // nombre d'articles visé par pays avant d'écarter les anciens
@@ -448,10 +469,9 @@ async function renderFeed(force){
   if(google) countries.forEach(c=>jobs.push(loadFeed(`gn.${c}.${tab}`, gnUrl(c,tab), c, '', force).catch(e=>({err:COUNTRIES[c].name}))));
   S.journals.filter(j=>countries.includes(j.country) && (tab==='journaux' || j.theme===tab))
     .forEach(j=>jobs.push(loadFeed(`j.${j.id}`, j.url, j.country, j.name, force).then(items=>items.map(i=>({...i, source:j.name, journal:true}))).catch(()=>({err:j.name}))));
-  if(tab==='une') countries.forEach(c=>(DIRECT_UNE[c]||[]).forEach((n,f)=>{
-    const p = (PRESETS[c]||[]).find(x=>x[0]===n);
-    if(!p || S.journals.some(j=>j.url===p[1] && j.theme==='une')) return;
-    jobs.push(within(loadFeed(`d.${hash(p[1])}`, p[1], c, n, force).then(items=>items.slice(0,DIRECT_MAX).map((i,k)=>({...i, source:n, journal:true, rank:2+k*3+f/10}))).catch(()=>({err:n})), 6000));
+  countries.forEach(c=>directFeeds(tab,c).forEach(([n,url],f)=>{
+    if(S.journals.some(j=>j.url===url && j.theme===tab)) return;
+    jobs.push(within(loadFeed(`d.${hash(url)}`, url, c, n, force).then(items=>items.slice(0,DIRECT_MAX).map((i,k)=>({...i, source:n, journal:true, rank:2+k*3+f/10}))).catch(()=>({err:n})), 6000));
   }));
   const stP = google ? getText('data/status.json',{cache:'no-cache'}).then(JSON.parse).catch(()=>null) : Promise.resolve(null);
   const [res, st] = await Promise.all([Promise.all(jobs), stP]);
@@ -461,9 +481,10 @@ async function renderFeed(force){
   let items = res.filter(Array.isArray).map(l=>l.map((a,i)=>({...a, rank:a.rank ?? i + (Date.now()-a.date > 12*3600*1000 ? 10 : 0)}))).flat();   // les sujets de plus de 12 h reculent
   const seen = new Set(); items = items.filter(i=>!seen.has(i.id)&&seen.add(i.id));
   if(google) items = mergeSame(items);
-  // « À la une » : ordre d'importance donné par Google et les rédactions ; ailleurs : le plus récent d'abord
-  items.sort(tab==='une' ? (a,b)=>a.rank-b.rank || b.date-a.date : (a,b)=>b.date-a.date);
-  if(google) items = countries.flatMap(c=>freshFirst(items.filter(i=>i.country===c)));
+  // Avec des flux directs : ordre d'importance (Google et rédactions) ; ailleurs : le plus récent d'abord
+  const byRank = (a,b)=>a.rank-b.rank || b.date-a.date, byDate = (a,b)=>b.date-a.date;
+  items.sort(byDate);
+  if(google) items = countries.flatMap(c=>freshFirst(items.filter(i=>i.country===c).sort(DIRECT[tab]?.[c] ? byRank : byDate)));
   // Alterner les pays pour éviter qu'un seul ne domine le haut du fil
   if(countries.length>1 && tab!=='journaux'){
     const byC = countries.map(c=>items.filter(i=>i.country===c)); const mixed=[];
