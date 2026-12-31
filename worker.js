@@ -33,7 +33,10 @@ export default {
       'Vary': 'Origin',
     };
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
-    if (origin && !ALLOWED_ORIGINS.includes(origin)) return new Response('Origine refusée', { status: 403, headers: cors });
+    // Seule l'appli peut s'en servir : une requête sans origine (navigateur direct, robot) est refusée aussi
+    if (!ALLOWED_ORIGINS.includes(origin)) return new Response('Origine refusée', { status: 403, headers: cors });
+
+    if (request.method !== 'GET') return new Response('Méthode refusée', { status: 405, headers: cors });
 
     const target = new URL(request.url).searchParams.get('url');
     if (!target || !/^https?:\/\//.test(target)) return new Response('Paramètre url manquant', { status: 400, headers: cors });

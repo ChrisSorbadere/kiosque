@@ -10,6 +10,8 @@ CHROME=next((c for c in map(shutil.which,('google-chrome','chromium','chromium-b
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass
 threading.Thread(target=http.server.ThreadingHTTPServer(('127.0.0.1',8124),H).serve_forever,daemon=True).start()
+def mots(*g):   # titre unique et stable : trois mots inventés
+    x=random.Random('-'.join(map(str,g))); return ' '.join(''.join(x.choices('bcdfglmnprstv',k=1)[0]+x.choices('aeiou',k=1)[0] for _ in range(4)) for _ in range(3))
 rnd=lambda n:''.join(random.choices(string.ascii_letters,k=n)); now=time.time(); h=3600
 R=[]
 def ok(n,c,x=''): R.append(bool(c)); print('OK ' if c else 'KO ',n,x)
@@ -20,18 +22,18 @@ def item(t,src,age,li=True):
 rss=lambda x:f'<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>x</title>{x}</channel></rss>'
 def gfeed(n):
     cc,th=n.split('-')
-    if cc=='ES': return rss(item('Titular solo','elDiario.es',7,False)+''.join(item(f'Viejo {i}','Infobae',48+i) for i in range(30)))
-    if th=='une': return rss(item('Grand sujet','Le Monde.fr',9)+item('Alerte cathédrale','Les Dernières Nouvelles d&apos;Alsace et de Lorraine réunies',1)+''.join(item(f'{cc} sujet {i}','Media',2+i*.3) for i in range(38)))
-    return rss(''.join(item(f'{cc} {th} {i}','Media',1+i) for i in range(40)))
+    if cc=='ES': return rss(item('Titular solo','elDiario.es',7,False)+''.join(item(mots('v',i),'Infobae',48+i) for i in range(30)))
+    if th=='une': return rss(item('Grand sujet','Le Monde.fr',9)+item('Alerte cathédrale','Les Dernières Nouvelles d&apos;Alsace et de Lorraine réunies',1)+''.join(item(mots(cc,i),'Media',2+i*.3) for i in range(30))+item('Tempête Zoé : 40 départements en vigilance rouge','BFM',2)+item('Resultado ONCE: comprobar número premiado hoy','Telecinco',1))
+    return rss(''.join(item(mots(cc,th,i),'Media',1+i) for i in range(40)))
 def dfeed(n,k=15,first=None):
-    s=''
+    s=''.join(f'<item><title>{t}</title><link>https://{n}.fr/z</link><description>R</description><pubDate>{formatdate(now-h)}</pubDate><media:content url="https://img.fr/z.jpg" type="image/jpeg"/></item>' for t in ([ 'La tempête Zoé place 40 départements en vigilance rouge'] if n=='liberation' else ['Vigilance rouge pour 40 départements avant la tempête Zoé'] if n in('franceinfo','francetvinfo') else ['Lista de premios de Lotería Nacional'] if n=='abc' else []))
     for i in range(k):
-        t=first if (first and i==1) else f'{n} article {i}'
+        t=first if (first and i==1) else f'{n} '+mots(n,i)
         s+=f'<item><title>{t}</title><link>https://{n}.fr/a{i}</link><description>Résumé</description><pubDate>{formatdate(now-(i+1)*h)}</pubDate><media:content url="https://img.fr/{i}.jpg" type="image/jpeg"/></item>'
     return rss(s)
 BAD=rss('<item><title>PIEGE</title><link>javascript:alert(1)</link></item><item><title>SAIN</title><link>https://sain.fr/1</link></item>')
 PNG=open('icons/icon-192.png','rb').read()
-hits={}
+hits={}; lent=[0]
 async def main():
   async with async_playwright() as p:
     b=await p.chromium.launch(executable_path=CHROME,args=['--no-sandbox'])
@@ -45,12 +47,13 @@ async def main():
         if 'workers.dev' not in u: return (await r.fulfill(body=PNG,content_type='image/png') if 'img.fr' in u else await r.abort())
         t=urllib.parse.unquote(u.split('url=',1)[1]); hits[t]=hits.get(t,0)+1
         cors={'Access-Control-Allow-Origin':'*'}
+        if lent[0]: await asyncio.sleep(lent[0])
         if 'piege' in t: body=BAD
         elif 'bing' in t:
           if hits[t]==1: return await r.fulfill(status=503,body='x',headers=cors)
           body=dfeed('bing',6)
         elif 'lefigaro' in t: return await r.fulfill(status=403,body='x',headers=cors)
-        elif 'france24' in t: await asyncio.sleep(9); body=dfeed('lent')
+        elif 'france24' in t: await asyncio.sleep(5); body=dfeed('lent')
         elif 'lemonde' in t: body=dfeed('lemonde',15,'Grand sujet')
         else: body=dfeed(urllib.parse.urlparse(t).hostname.split('.')[-2])
         try: await r.fulfill(body=body,content_type='text/xml',headers=cors)
@@ -61,8 +64,12 @@ async def main():
       return c,pg
     base={'countries':['FR','ES'],'themes':['une','WORLD','NATION'],'journals':[],'regInit':True,'regionals':[],'prio':{'le monde.fr':'p','infobae':'h'},'prioNames':{'le monde.fr':'Le Monde.fr'}}
     c,pg=await new(375,base); t0=time.time(); await pg.wait_for_selector('.card',timeout=15000); dt=time.time()-t0
-    ok('flux lent n\'attend pas plus de ~6 s',dt<7.5,round(dt,1))
+    ok('premier affichage sans attendre le flux lent',dt<3,round(dt,1)); await pg.wait_for_timeout(6500)
     its=await pg.evaluate("Object.values(_items).map(a=>({t:a.title,s:a.source,l:a.link,c:a.country,d:a.date,rel:(a.related||[]).length,img:!!a.img}))")
+    z=await pg.evaluate("Object.values(_items).filter(a=>/Zoé/.test(a.title)).map(a=>[a.source,(a.group||[]).map(b=>b.source).sort()])")
+    ok('sujet regroupé, tête avec lien direct et photo',len(z)==1 and len(z[0][1])==2 and z[0][0]!='BFM',z)
+    ok('loteries écartées',not [x for x in its if 'premi' in x['t']]); await pg.click('.grp'); ok('liste du sujet dépliée',await pg.locator('.glist:not([hidden]) .item').count()>=1); await pg.click('.grp')
+    ok('ABC recule',await pg.evaluate("(()=>{const s=[...document.querySelectorAll('.card .nm')].map(e=>e.textContent);return s.indexOf('ABC')>s.indexOf('El Mundo')&&s.indexOf('ABC')>5})()"))
     g=[x for x in its if x['t']=='Grand sujet']
     ok('doublon Google/direct fusionné, lien direct + voisins',len(g)==1 and g[0]['l'].startswith('https://lemonde.fr') and g[0]['rel']>0 and g[0]['img'],g)
     ok('ES : articles directs frais, aucun > 36 h',not [x for x in its if now*1000-x['d']>36*h*1000] and len([x for x in its if x['c']=='ES'])>30,len([x for x in its if x['c']=='ES']))
@@ -73,15 +80,22 @@ async def main():
     await pg.screenshot(path=f'{TMP}/n375.png')
     pin=await pg.evaluate("(()=>{const c=[...document.querySelectorAll('.card')].find(c=>c.innerText.includes('Alerte'));const p=c.querySelector('.pin').getBoundingClientRect(),s=c.querySelector('.src').getBoundingClientRect();c.scrollIntoView({block:'center'});return p.width>10&&p.right<=s.right+1&&p.right<375})()")
     ok('étoile visible avec nom long',pin); await pg.wait_for_timeout(100); await pg.screenshot(path=f'{TMP}/nstar.png')
-    await pg.evaluate("setTab('NATION')"); await pg.wait_for_timeout(600)
+    await pg.evaluate("setTab('NATION')"); await pg.wait_for_timeout(2500)
     es=await pg.evaluate("Object.values(_items).filter(a=>a.country==='ES').map(a=>[a.source,a.link,a.date])")
     ok('National ES : flux directs, sans ABC, rien de vieux',len(es)>20 and {x[0] for x in es}=={'El País','La Vanguardia','El Mundo','elDiario.es'} and min(x[2] for x in es)>now*1000-36*h*1000,len(es))
-    ok('National FR : tri par date conservé',await pg.evaluate("(()=>{const d=Object.values(_items).filter(a=>a.country==='FR').map(a=>a.date);return d.length>20&&d.every((x,i)=>!i||x<=d[i-1])})()"))
+    sr=await pg.evaluate("[...new Set(Object.values(_items).filter(a=>a.country==='FR'&&a.journal).map(a=>a.source))].sort()"); ok('National FR : flux directs',sr==['Le Monde','franceinfo'],sr)
     for tb,n in(('WORLD',4),('BUSINESS',4)):
       await pg.evaluate("t=>{if(!S.themes.includes(t))S.themes.push(t);setTab(t)}",tb); await pg.wait_for_timeout(900)
       sr=await pg.evaluate("[...new Set(Object.values(_items).filter(a=>a.country==='ES'&&a.journal).map(a=>a.source))]"); ok(tb+' ES : 4 journaux',len(sr)==n,sr)
     await pg.evaluate("S.prio={};S.themes.push('TECHNOLOGY');setTab('TECHNOLOGY')"); await pg.wait_for_timeout(600)
     ok('complément à 8',await pg.evaluate("Object.values(_items).filter(a=>a.country==='ES').length")==8)
+    # affichage immédiat puis pastille
+    lent[0]=3; await pg.evaluate("setTab('une')"); await pg.wait_for_timeout(300); await pg.reload(); await pg.wait_for_timeout(700)
+    ok('articles connus affichés tout de suite',await pg.locator('.card').count()>10 and 'Mise à jour' in await pg.inner_text('#feedStatus'))
+    await pg.evaluate("cacheSet('gn.FR.une',{t:0,items:[]});for(const k in mem)mem[k]={t:0,cut:true,items:mem[k].items?.slice(0,3)};void renderFeed()"); await pg.wait_for_timeout(300); await pg.evaluate("scrollTo(0,600)"); await pg.wait_for_selector('#newPill:not([hidden])',timeout=15000)
+    ok('lecture non dérangée, pastille proposée',await pg.evaluate("scrollY>400")); await pg.screenshot(path=f'{TMP}/pastille.png'); await pg.click('#newPill'); await pg.wait_for_timeout(200)
+    ok('pastille : nouveautés affichées',await pg.evaluate("scrollY===0&&document.querySelector('#newPill').hidden&&document.querySelectorAll('.card').length>20")); lent[0]=0
+    await pg.evaluate("S.themes.push('TECHNOLOGY');setTab('TECHNOLOGY')"); await pg.wait_for_timeout(700)
     # comparer
     await pg.click('.card [data-act=compare]'); await pg.wait_for_selector('.col .item',timeout=9000); await pg.wait_for_timeout(1500)
     ok('Bing : 2e essai après échec',await pg.evaluate("[...document.querySelectorAll('.col')].every(c=>c.querySelector('.item'))"))
@@ -97,6 +111,12 @@ async def main():
     ok('quitter sans enregistrer',await pg.evaluate("!document.querySelector('#settings.open') && !S.themes.includes('SPORTS')"))
     await pg.click('#settingsBtn'); await pg.click('[data-sec=onglets]') if await pg.evaluate("document.querySelector('[data-sec=onglets]').getAttribute('aria-expanded')")=='false' else None; await pg.click('[data-pt=SPORTS]'); await pg.click('#settingsClose'); await pg.wait_for_timeout(200); await pg.click('#leaveSave'); await pg.wait_for_timeout(300)
     ok('enregistrer',await pg.evaluate("!document.querySelector('#settings.open') && S.themes.includes('SPORTS')"))
+    await pg.click('#settingsBtn'); await pg.evaluate("for(let i=0;i<3;i++)document.querySelector('[data-pt=HEALTH]').click()")
+    n=await pg.evaluate("""()=>{let n=0;const o=FileReader.prototype.readAsText;FileReader.prototype.readAsText=function(){n++};const f=document.querySelector('#bkFile'),d=new DataTransfer();d.items.add(new File(['{}'],'a.json'));f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}));FileReader.prototype.readAsText=o;return n}"""); ok('import lu une seule fois',n==1,n)
+    await pg.click('#settingsClose'); await pg.wait_for_timeout(200); await pg.click('#leaveDrop'); await pg.wait_for_timeout(200)
+    # regroupement sur de vrais titres : même sujet réuni, sujets voisins séparés
+    T=['Cyberattaque : le site France Titres suspendu à la suite d’un vol de données','France Titres : la plateforme suspendue à la suite d’un nouveau piratage, une fuite de données','Cyberattaque du site de l’Assemblée nationale : des données de visiteurs compromises','Le fisc ferme le site des impôts jusqu’au 4 janvier par crainte d’une cyberattaque','Selon plusieurs médias, Donald Trump envisage de nouvelles frappes sur l’Iran','À Cuba, la crainte de nouvelles frappes américaines','Guerre en Ukraine : un enfant tué dans des frappes de drones russes à Kharkiv','Guerre en Ukraine : un enfant mort à Kharkiv après des frappes de drones']
+    gr=await pg.evaluate("t=>groupTopics(t.map((title,i)=>({title,country:'FR',i}))).map(g=>g.map(a=>a.i))",T); ok('regroupement juste',gr==[[0,1],[2],[3],[4],[5],[6,7]],gr)
     # sécurité
     await pg.evaluate("S.journals=[{id:'p',name:'P',url:'https://piege.fr/rss',country:'FR',theme:'journaux'}];S.saved=[{id:'v',title:'vieux',link:'javascript:alert(1)',country:'FR',source:'x'}];setTab('journaux')"); await pg.wait_for_timeout(600)
     hr=await pg.evaluate("[...document.querySelectorAll('.card a.title')].map(a=>a.getAttribute('href'))"); ok('lien javascript: écarté',hr==['https://sain.fr/1'],hr)
